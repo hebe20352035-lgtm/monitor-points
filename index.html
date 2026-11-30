@@ -72,7 +72,8 @@ textarea.say{width:100%;min-height:210px;line-height:1.7}
 .chip{border:1px solid var(--line);background:#fff;border-radius:14px;padding:3px 12px;cursor:pointer;font-size:13px}
 .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .sgtable{border-collapse:collapse;min-width:100%}.sgtable th,.sgtable td{border:1px solid var(--line);padding:3px 4px;text-align:center;font-size:14px;vertical-align:middle}.sgtable th{background:var(--soft);white-space:nowrap}
-.sgok{padding:2px 6px;margin-left:2px;color:#1b7a46;border-color:#1b7a46}.sgv.sgu{background:#FDE7E7;border-color:#B42318;color:#B42318}.sgv{width:62px;text-align:center}.sgd{width:76px;text-align:center}.sgb{font-weight:700}.sgv.sgt{font-weight:400}.sglt{padding:2px 6px;margin-left:2px;color:var(--ink3)}.sglt.on{background:var(--accent);color:#fff;border-color:var(--accent)}.sgmode{font-size:12px;padding:2px 4px;max-width:96px}.sg1{color:#1b7a46}.sg2{color:var(--warm);font-weight:600}.sg3{color:var(--bad);font-weight:700}
+.sgok{padding:2px 6px;margin-left:2px;color:#1b7a46;border-color:#1b7a46}.sgv.sgu{background:#FDE7E7;border-color:#B42318;color:#B42318}.sgv{width:62px;text-align:center}.sgd{width:76px;text-align:center}.sgb{font-weight:700}.sgv.sgt{font-weight:400}.sglt{padding:2px 6px;margin-left:2px;color:var(--ink3)}.sglt.on{background:var(--accent);color:#fff;border-color:var(--accent)}.sgal{display:block;width:100%;margin-top:3px;font-size:11px;padding:2px 4px;border:1px dashed #A8B3AE;border-radius:4px;background:#FAFCFB}
+.sgmode{font-size:12px;padding:2px 4px;max-width:96px}.sg1{color:#1b7a46}.sg2{color:var(--warm);font-weight:600}.sg3{color:var(--bad);font-weight:700}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:50;display:none;align-items:center;justify-content:center;padding:14px}
 .modal.show{display:flex}
 .modal .box{background:#fff;border-radius:12px;padding:14px;max-width:760px;width:100%;max-height:90vh;overflow:auto}
@@ -1660,8 +1661,9 @@ if(MODE==='self'){
 }
 
 /* ---------- 統計表產生器（直接用目前 SEG／化學品，填歷次數值 → 算 X95／最高值 → 套用或匯出 Excel） ---------- */
-var SGK='sg_draft_v1',SG={dates:['','','','','',''],vals:{}};
+var SGK='sg_draft_v1',SG={dates:['','','','','',''],vals:{},alias:{}};
 try{var _so=JSON.parse(localStorage.getItem(SGK)||'null');if(_so&&_so.dates&&_so.vals)SG=_so}catch(e){}
+if(!SG.alias)SG.alias={};
 function sgSave(){try{localStorage.setItem(SGK,JSON.stringify(SG))}catch(e){}}
 function sgRows(){
   var out=[],cnt={};
@@ -1688,9 +1690,9 @@ function sgCalc(r){
   return o}
 function sgRender(){
   var rows=sgRows();
-  var h='<tr><th>SEG</th><th>監測場所</th><th>化學品</th><th>容許濃度</th>'+SG.dates.map(function(d,j){return'<th><input class="sgd" data-sd="'+j+'" value="'+esc(d)+'" placeholder="日期"></th>'}).join('')+'<th>第95百分位／最高值</th><th>取值方式</th><th>暴露等級</th></tr>';
+  var h='<tr><th>SEG</th><th>監測場所<div class="hint" style="font-weight:400">下方可手打報告上的場所名稱</div></th><th>化學品</th><th>容許濃度</th>'+SG.dates.map(function(d,j){return'<th><input class="sgd" data-sd="'+j+'" value="'+esc(d)+'" placeholder="日期"></th>'}).join('')+'<th>第95百分位／最高值</th><th>取值方式</th><th>暴露等級</th></tr>';
   rows.forEach(function(r,i){var c=sgCalc(r);
-    h+='<tr><td>'+esc(r.g.code)+'</td><td style="text-align:left;min-width:90px">'+esc(r.g.name||'')+'</td><td style="text-align:left">'+esc(r.it.name)+'</td><td>'+(isNaN(r.inf.pel)?'?':r.inf.pel)+' '+esc(r.inf.unit)+'</td>'+
+    h+='<tr><td>'+esc(r.g.code)+'</td><td style="text-align:left;min-width:150px">'+esc(r.g.name||'')+'<input class="sgal" data-sal="'+esc(String(r.g.code).toUpperCase())+'" value="'+esc((SG.alias||{})[String(r.g.code).toUpperCase()]||'')+'" placeholder="報告場所名稱（手打，多個用、）"></td><td style="text-align:left">'+esc(r.it.name)+'</td><td>'+(isNaN(r.inf.pel)?'?':r.inf.pel)+' '+esc(r.inf.unit)+'</td>'+
     SG.dates.map(function(d,j){var p=sgParse(r.d.v[j],r.d.nd[j]);return'<td style="white-space:nowrap"><input class="sgv '+(p&&!p.nd?'sgb':'sgt')+(r.d.un&&r.d.un[j]?' sgu':'')+'" data-sk="'+esc(r.k)+'" data-sc="'+j+'" value="'+esc(r.d.v[j])+'">'+(r.d.un&&r.d.un[j]?'<button class="btn sm sgok" data-sok="'+esc(r.k)+'|'+j+'" title="確認無誤，取消紅底">✓</button>':'')+'<button class="btn sm sglt'+(r.d.nd[j]?' on':'')+'" data-slt="'+esc(r.k)+'|'+j+'" title="報告上有「<」就按亮">&lt;</button></td>'}).join('')+
     '<td>'+(c.x==null?'—':'<b>'+sgFmt(c.x)+'</b>')+'</td><td class="hint"><select class="sgmode" data-smk="'+esc(r.k)+'"><option value=""'+(!r.d.mode?' selected':'')+'>自動</option><option value="p95"'+(r.d.mode==='p95'?' selected':'')+'>第95百分位</option><option value="max"'+(r.d.mode==='max'?' selected':'')+'>最高值</option></select><div>'+esc(c.method)+'</div></td><td class="'+(c.lv==='第三級'?'sg3':c.lv==='第二級'?'sg2':'sg1')+'">'+esc(c.lv||'')+'</td></tr>'});
   $('#sgTb').innerHTML=h;
@@ -1700,6 +1702,7 @@ $('#openSg').onclick=sgOpen;
 $('#sgClose').onclick=function(){$('#sgModal').classList.remove('show')};
 $('#sgModal').addEventListener('change',function(e){var t=e.target;
   if(t.dataset.smk){var dm=SG.vals[t.dataset.smk];if(dm){dm.mode=t.value;sgSave();setTimeout(sgRender,0)}return}
+  if(t.dataset.sal!=null){if(!SG.alias)SG.alias={};var av=t.value.trim();if(av)SG.alias[t.dataset.sal]=av;else delete SG.alias[t.dataset.sal];sgSave();setTimeout(sgRender,0);return}
   if(t.dataset.sd!=null){SG.dates[+t.dataset.sd]=t.value.trim();sgSave();return}
   if(t.dataset.sk){var d=SG.vals[t.dataset.sk],j=+t.dataset.sc,raw=t.value.trim();if(/[<＜]/.test(raw))d.nd[j]=true;d.v[j]=raw.replace(/[<＜]/g,'');if(d.un)d.un[j]=false;sgSave();setTimeout(sgRender,0)}});
 $('#sgModal').addEventListener('click',function(e){var t=e.target;
@@ -1708,7 +1711,7 @@ $('#sgModal').addEventListener('click',function(e){var t=e.target;
   if(t.dataset.sokall){Object.keys(SG.vals).forEach(function(k){var o=SG.vals[k];if(o.un)o.un=o.un.map(function(){return false})});sgSave();sgRender();var rp=$('#sgRep');if(rp)rp.innerHTML=rp.innerHTML.replace(/<span style="color:#B42318">紅底的.*?<\/span>\s*(<button[^>]*sokall[^>]*>.*?<\/button>)?<br>/,'<span style="color:#1b7a46">紅底已全部標為確認無誤。</span><br>')}});
 $('#sgAddR').onclick=function(){if(SG.dates.length>=30){alert('最多 30 次');return}SG.dates.push('');Object.keys(SG.vals).forEach(function(k){SG.vals[k].v.push('');SG.vals[k].nd.push(false)});sgSave();sgRender()};
 $('#sgDelR').onclick=function(){if(SG.dates.length<=1)return;var j=SG.dates.length-1;if(Object.keys(SG.vals).some(function(k){return SG.vals[k].v[j]})&&!confirm('最後一次已有數據，確定刪除？'))return;SG.dates.pop();Object.keys(SG.vals).forEach(function(k){SG.vals[k].v.pop();SG.vals[k].nd.pop()});sgSave();sgRender()};
-$('#sgClear').onclick=function(){if(!confirm('清空所有已填的數值？'))return;SG={dates:['','','','','',''],vals:{}};sgSave();sgRender()};
+$('#sgClear').onclick=function(){if(!confirm('清空所有已填的數值？'))return;SG={dates:['','','','','',''],vals:{},alias:SG.alias||{}};sgSave();sgRender()};
 /* ---------- 統計表產生器：匯入歷年報告（Excel 報告書的「彙整表」工作表） ---------- */
 async function sgReadSummary(buf){
   var ss=[];
@@ -1755,6 +1758,8 @@ function sgNm(s){return String(s||'').replace(/(乙二醇|丙二醇|二乙二醇
 function sgSameChem(a,b){a=sgNm(a);b=sgNm(b);if(statMatch(a,b))return true;var x=findChem(IDX,a),y=findChem(IDX,b);return!!(x&&y&&x===y)}
 function sgNmX(x){var t=String(sgNm(x)).replace(/[\s()（）]/g,'');if(/粉塵/.test(t))return '粉塵:'+(/可呼吸/.test(t)?'R':(/總/.test(t)?'T':t));return t}
 function sgPlaceEx(gname,place){var p=String(place||'').replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線/g,'').trim();return!!p&&p===String(gname||'').trim()}
+function sgPlN(x){return String(x||'').replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線/g,'').replace(/\s/g,'').trim()}
+function sgAliasOK(code,place){var p=sgPlN(place);if(!p)return false;return String((SG.alias||{})[String(code).toUpperCase()]||'').split(/[、,，;；\n]+/).some(function(a){return sgPlN(a)&&sgPlN(a)===p})}
 function sgPlaceOK(gname,place){var p=String(place||'').replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線/g,'').trim(),g=String(gname||'').trim();return!!(p&&g&&(g.indexOf(p)>=0||p.indexOf(g)>=0))}
 $('#sgImp').onclick=function(){$('#sgFile').click()};
 $('#sgFile').onchange=async function(){
@@ -1772,20 +1777,21 @@ $('#sgFile').onchange=async function(){
   if(dates.length>30){msgs.push('超過 30 次，只取最近 30 次');dates=dates.slice(-30)}
   var nv={};Object.keys(oldV).forEach(function(k){var o=oldV[k],a={v:dates.map(function(){return''}),nd:dates.map(function(){return false}),un:dates.map(function(){return false})};
     oldD.forEach(function(d,j){var n=dates.indexOf(d);if(d&&n>=0){a.v[n]=o.v[j]||'';a.nd[n]=!!o.nd[j];a.un[n]=!!(o.un&&o.un[j])}});nv[k]=a});
-  SG={dates:dates,vals:nv};
+  SG={dates:dates,vals:nv,alias:SG.alias||{}};
   var rows=sgRows(),used=[],matchedCnt=0;
   all.forEach(function(e,ei){
     var j=dates.indexOf(e.date);if(j<0)return;
     var cand=rows.filter(function(r){return sgSameChem(r.it.name,e.name)});
     if(!cand.length)return;
-    var pm=cand.filter(function(r){return sgPlaceOK(r.g.name,e.place)});
-    if(!pm.length){msgs.push(e.date+' '+e.name+'（'+e.place+'）：計畫書沒有這個場所的 SEG，或該 SEG 沒有此項目，未填入');return}
+    var pm=cand.filter(function(r){return sgAliasOK(r.g.code,e.place)||sgPlaceEx(r.g.name,e.place)}),viaName=pm.length>0;
+    if(!pm.length)pm=cand.filter(function(r){return sgPlaceOK(r.g.name,e.place)});
+    if(!pm.length){msgs.push(e.date+' '+e.name+'（'+e.place+'）：計畫書沒有這個場所的 SEG，或該 SEG 沒有此項目，未填入（可在該 SEG 的「報告場所名稱」手打這個名稱）');return}
     pm.forEach(function(r){
       if(!r.d.un)r.d.un=[];
-      var exact=sgNmX(r.it.name)===sgNmX(e.name);
+      var exact=sgNmX(r.it.name)===sgNmX(e.name)&&(viaName||pm.length===1);
       var old=sgParse(r.d.v[j],r.d.nd[j]),clash=!!(old&&old.n!==e.n);
       if(!old||e.n>old.n||(e.n===old.n&&old.nd&&!e.nd)){r.d.v[j]=String(e.n);r.d.nd[j]=e.nd}
-      if(!exact||clash)r.d.un[j]=true;
+      if(!exact||(clash&&!viaName))r.d.un[j]=true;
       if(used.indexOf(ei)<0){used.push(ei);matchedCnt++}})});
   var inPlan={};rows.forEach(function(r){inPlan[r.it.name]=1});
   var notin=[];all.forEach(function(e){var hit=rows.some(function(r){return sgSameChem(r.it.name,e.name)});if(!hit&&notin.indexOf(e.name)<0)notin.push(e.name)});
@@ -1794,7 +1800,7 @@ $('#sgFile').onchange=async function(){
   $('#sgRep').innerHTML='本次讀入 '+files.length+' 份報告、'+matchedCnt+' 筆數據；目前累計 '+dates.length+' 次監測（'+dates.join('、')+'）。可以再按一次匯入加入其他報告，會累加不會蓋掉。'+
     (notin.length?'<br>報告有、但系統這間沒有（沒有標準或不在採樣策略表）：'+esc(notin.join('、')):'')+
     (warn.length?'<br><span style="color:#B42318">'+esc(warn.join('；'))+'</span>':'')+
-    (msgs.length?'<br><span style="color:#B5651D">'+msgs.map(esc).join('<br>')+'</span>':'')+'<br>'+(function(){var c=0;rows.forEach(function(r){if(r.d.un)r.d.un.forEach(function(u){if(u)c++})});return c?'<span style="color:#B42318">紅底的 '+c+' 格不確定（化學品名稱不是完全一致，或同格有不同數值），請人工確認；按格子旁的 ✓ 或修改該格，紅底就會消失。</span> <button class="btn sm" data-sokall="1">全部確認無誤</button><br>':''})()+'請核對後按「套用到系統」。'};
+    (msgs.length?'<br><span style="color:#B5651D">'+msgs.map(esc).join('<br>')+'</span>':'')+'<br>'+(function(){var c=0;rows.forEach(function(r){if(r.d.un)r.d.un.forEach(function(u){if(u)c++})});return c?'<span style="color:#B42318">紅底的 '+c+' 格不確定（化學品名稱不是完全一致、同格有不同數值，或場所對到多個 SEG 且未指定），請人工確認；按格子旁的 ✓ 或修改該格，紅底就會消失。</span> <button class="btn sm" data-sokall="1">全部確認無誤</button><br>':''})()+'請核對後按「套用到系統」。'};
 $('#sgApply').onclick=function(){
   var n=0,low=[];sgRows().forEach(function(r){var c=sgCalc(r);if(c.x==null)return;
     r.it.conc=sgFmt(c.x);r.it.src=c.mode==='max'?'single':'x95';if(r.it.sflag)delete r.it.sflag;if(r.it.flag==='name')delete r.it.flag;n++;if(c.mode==='max')low.push(r.g.code+' '+r.it.name+'（'+c.n+'次，取最高值）')});
