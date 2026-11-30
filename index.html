@@ -72,7 +72,7 @@ textarea.say{width:100%;min-height:210px;line-height:1.7}
 .chip{border:1px solid var(--line);background:#fff;border-radius:14px;padding:3px 12px;cursor:pointer;font-size:13px}
 .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .sgtable{border-collapse:collapse;min-width:100%}.sgtable th,.sgtable td{border:1px solid var(--line);padding:3px 4px;text-align:center;font-size:14px;vertical-align:middle}.sgtable th{background:var(--soft);white-space:nowrap}
-.sgv.sgu{background:#FDE7E7;border-color:#B42318;color:#B42318}.sgv{width:62px;text-align:center}.sgd{width:76px;text-align:center}.sgb{font-weight:700}.sgv.sgt{font-weight:400}.sglt{padding:2px 6px;margin-left:2px;color:var(--ink3)}.sglt.on{background:var(--accent);color:#fff;border-color:var(--accent)}.sgmode{font-size:12px;padding:2px 4px;max-width:96px}.sg1{color:#1b7a46}.sg2{color:var(--warm);font-weight:600}.sg3{color:var(--bad);font-weight:700}
+.sgok{padding:2px 6px;margin-left:2px;color:#1b7a46;border-color:#1b7a46}.sgv.sgu{background:#FDE7E7;border-color:#B42318;color:#B42318}.sgv{width:62px;text-align:center}.sgd{width:76px;text-align:center}.sgb{font-weight:700}.sgv.sgt{font-weight:400}.sglt{padding:2px 6px;margin-left:2px;color:var(--ink3)}.sglt.on{background:var(--accent);color:#fff;border-color:var(--accent)}.sgmode{font-size:12px;padding:2px 4px;max-width:96px}.sg1{color:#1b7a46}.sg2{color:var(--warm);font-weight:600}.sg3{color:var(--bad);font-weight:700}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:50;display:none;align-items:center;justify-content:center;padding:14px}
 .modal.show{display:flex}
 .modal .box{background:#fff;border-radius:12px;padding:14px;max-width:760px;width:100%;max-height:90vh;overflow:auto}
@@ -1691,7 +1691,7 @@ function sgRender(){
   var h='<tr><th>SEG</th><th>監測場所</th><th>化學品</th><th>容許濃度</th>'+SG.dates.map(function(d,j){return'<th><input class="sgd" data-sd="'+j+'" value="'+esc(d)+'" placeholder="日期"></th>'}).join('')+'<th>第95百分位／最高值</th><th>取值方式</th><th>暴露等級</th></tr>';
   rows.forEach(function(r,i){var c=sgCalc(r);
     h+='<tr><td>'+esc(r.g.code)+'</td><td style="text-align:left;min-width:90px">'+esc(r.g.name||'')+'</td><td style="text-align:left">'+esc(r.it.name)+'</td><td>'+(isNaN(r.inf.pel)?'?':r.inf.pel)+' '+esc(r.inf.unit)+'</td>'+
-    SG.dates.map(function(d,j){var p=sgParse(r.d.v[j],r.d.nd[j]);return'<td style="white-space:nowrap"><input class="sgv '+(p&&!p.nd?'sgb':'sgt')+(r.d.un&&r.d.un[j]?' sgu':'')+'" data-sk="'+esc(r.k)+'" data-sc="'+j+'" value="'+esc(r.d.v[j])+'"><button class="btn sm sglt'+(r.d.nd[j]?' on':'')+'" data-slt="'+esc(r.k)+'|'+j+'" title="報告上有「<」就按亮">&lt;</button></td>'}).join('')+
+    SG.dates.map(function(d,j){var p=sgParse(r.d.v[j],r.d.nd[j]);return'<td style="white-space:nowrap"><input class="sgv '+(p&&!p.nd?'sgb':'sgt')+(r.d.un&&r.d.un[j]?' sgu':'')+'" data-sk="'+esc(r.k)+'" data-sc="'+j+'" value="'+esc(r.d.v[j])+'">'+(r.d.un&&r.d.un[j]?'<button class="btn sm sgok" data-sok="'+esc(r.k)+'|'+j+'" title="確認無誤，取消紅底">✓</button>':'')+'<button class="btn sm sglt'+(r.d.nd[j]?' on':'')+'" data-slt="'+esc(r.k)+'|'+j+'" title="報告上有「<」就按亮">&lt;</button></td>'}).join('')+
     '<td>'+(c.x==null?'—':'<b>'+sgFmt(c.x)+'</b>')+'</td><td class="hint"><select class="sgmode" data-smk="'+esc(r.k)+'"><option value=""'+(!r.d.mode?' selected':'')+'>自動</option><option value="p95"'+(r.d.mode==='p95'?' selected':'')+'>第95百分位</option><option value="max"'+(r.d.mode==='max'?' selected':'')+'>最高值</option></select><div>'+esc(c.method)+'</div></td><td class="'+(c.lv==='第三級'?'sg3':c.lv==='第二級'?'sg2':'sg1')+'">'+esc(c.lv||'')+'</td></tr>'});
   $('#sgTb').innerHTML=h;
   $('#sgEmpty').style.display=rows.length?'none':'block'}
@@ -1703,7 +1703,9 @@ $('#sgModal').addEventListener('change',function(e){var t=e.target;
   if(t.dataset.sd!=null){SG.dates[+t.dataset.sd]=t.value.trim();sgSave();return}
   if(t.dataset.sk){var d=SG.vals[t.dataset.sk],j=+t.dataset.sc,raw=t.value.trim();if(/[<＜]/.test(raw))d.nd[j]=true;d.v[j]=raw.replace(/[<＜]/g,'');if(d.un)d.un[j]=false;sgSave();setTimeout(sgRender,0)}});
 $('#sgModal').addEventListener('click',function(e){var t=e.target;
-  if(t.dataset.slt){var q=t.dataset.slt.split('|'),j=+q.pop(),k=q.join('|');var d=SG.vals[k];d.nd[j]=!d.nd[j];sgSave();sgRender()}});
+  if(t.dataset.slt){var q=t.dataset.slt.split('|'),j=+q.pop(),k=q.join('|');var d=SG.vals[k];d.nd[j]=!d.nd[j];sgSave();sgRender()}
+  if(t.dataset.sok){var q2=t.dataset.sok.split('|'),j2=+q2.pop(),k2=q2.join('|');var d2=SG.vals[k2];if(d2&&d2.un)d2.un[j2]=false;sgSave();sgRender()}
+  if(t.dataset.sokall){Object.keys(SG.vals).forEach(function(k){var o=SG.vals[k];if(o.un)o.un=o.un.map(function(){return false})});sgSave();sgRender();var rp=$('#sgRep');if(rp)rp.innerHTML=rp.innerHTML.replace(/<span style="color:#B42318">紅底的.*?<\/span>\s*(<button[^>]*sokall[^>]*>.*?<\/button>)?<br>/,'<span style="color:#1b7a46">紅底已全部標為確認無誤。</span><br>')}});
 $('#sgAddR').onclick=function(){if(SG.dates.length>=30){alert('最多 30 次');return}SG.dates.push('');Object.keys(SG.vals).forEach(function(k){SG.vals[k].v.push('');SG.vals[k].nd.push(false)});sgSave();sgRender()};
 $('#sgDelR').onclick=function(){if(SG.dates.length<=1)return;var j=SG.dates.length-1;if(Object.keys(SG.vals).some(function(k){return SG.vals[k].v[j]})&&!confirm('最後一次已有數據，確定刪除？'))return;SG.dates.pop();Object.keys(SG.vals).forEach(function(k){SG.vals[k].v.pop();SG.vals[k].nd.pop()});sgSave();sgRender()};
 $('#sgClear').onclick=function(){if(!confirm('清空所有已填的數值？'))return;SG={dates:['','','','','',''],vals:{}};sgSave();sgRender()};
@@ -1792,7 +1794,7 @@ $('#sgFile').onchange=async function(){
   $('#sgRep').innerHTML='本次讀入 '+files.length+' 份報告、'+matchedCnt+' 筆數據；目前累計 '+dates.length+' 次監測（'+dates.join('、')+'）。可以再按一次匯入加入其他報告，會累加不會蓋掉。'+
     (notin.length?'<br>報告有、但系統這間沒有（沒有標準或不在採樣策略表）：'+esc(notin.join('、')):'')+
     (warn.length?'<br><span style="color:#B42318">'+esc(warn.join('；'))+'</span>':'')+
-    (msgs.length?'<br><span style="color:#B5651D">'+msgs.map(esc).join('<br>')+'</span>':'')+'<br>'+(function(){var c=0;rows.forEach(function(r){if(r.d.un)r.d.un.forEach(function(u){if(u)c++})});return c?'<span style="color:#B42318">紅底的 '+c+' 格不確定（名稱或場所不是完全一致、同格有不同數值，或同場所對到多個 SEG），請人工確認；修改該格後紅底會消失。</span><br>':''})()+'請核對後按「套用到系統」。'};
+    (msgs.length?'<br><span style="color:#B5651D">'+msgs.map(esc).join('<br>')+'</span>':'')+'<br>'+(function(){var c=0;rows.forEach(function(r){if(r.d.un)r.d.un.forEach(function(u){if(u)c++})});return c?'<span style="color:#B42318">紅底的 '+c+' 格不確定（名稱或場所不是完全一致、同格有不同數值，或同場所對到多個 SEG），請人工確認；按格子旁的 ✓ 或修改該格，紅底就會消失。</span> <button class="btn sm" data-sokall="1">全部確認無誤</button><br>':''})()+'請核對後按「套用到系統」。'};
 $('#sgApply').onclick=function(){
   var n=0,low=[];sgRows().forEach(function(r){var c=sgCalc(r);if(c.x==null)return;
     r.it.conc=sgFmt(c.x);r.it.src=c.mode==='max'?'single':'x95';if(r.it.sflag)delete r.it.sflag;if(r.it.flag==='name')delete r.it.flag;n++;if(c.mode==='max')low.push(r.g.code+' '+r.it.name+'（'+c.n+'次，取最高值）')});
