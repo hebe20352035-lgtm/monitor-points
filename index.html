@@ -213,6 +213,7 @@ var CHEMS = [{"z":"乙醛","a":[],"c":"75-07-0","e":"Acetaldehyde","p":"附表�
 var MODE = "company";
 /* 規則計算核心（純函式，不碰 DOM） */
 var DEFAULTS = { proviso: true, mid: 3, tie: 'fewest' };
+var DIRECT = /二氧化碳|照度|照明|CO2/i;
 var PHYS = /噪音|高溫|綜合溫度熱指數|振動|WBGT|照度|照明/i;
 
 function parseConc(s) {
@@ -275,13 +276,14 @@ function compute(cs, S, CH) {
   var idx = makeIndex(CH);
   var total = parseFloat(cs.total) || 0;
   var big = total >= 100;
-  var rows = [], keep = [], nonLegal = [], phys = [], warn = [];
+  var rows = [], keep = [], nonLegal = [], phys = [], warn = [], direct = [];
 
   (cs.segs || []).forEach(function (g) {
     (g.items || []).forEach(function (it) {
       if (!it.name || !String(it.name).trim()) return;
       var name = String(it.name).trim();
       function mkKeep(why) { var c0 = parseFloat(it.cur) || 0; keep.push({ seg: g.code || '', segName: g.name || '', people: parseFloat(g.people) || 0, item: name, cur: c0, n: c0, freq: 6, keep: true, why: why, method: it.method || '' }); }
+      if (DIRECT.test(name)) { direct.push(g.code + ' ' + name); return; }
       if (PHYS.test(name)) { phys.push(g.code + ' ' + name); mkKeep('物理性，維持現況'); return; }
       var ch = findChem(idx, name);
       var lg = legalOf(ch);
@@ -377,7 +379,7 @@ function compute(cs, S, CH) {
   });
   keep.forEach(function (k) { sum.cur += k.cur; sum.keepN += k.n; sum.keepYear += k.n * (12 / k.freq); });
   sum.final = sum.n + sum.keepN; sum.finalYear = sum.year + sum.keepYear;
-  sum.nonLegal = nonLegal; sum.phys = phys; sum.big = big; sum.total = total;
+  sum.nonLegal = nonLegal; sum.direct = direct; sum.phys = phys; sum.big = big; sum.total = total;
   sum.anyQuarterly = rows.some(function (r) { return !r.skip && r.freq === 3; });
   return { rows: rows, keep: keep, sum: sum };
 }
@@ -392,13 +394,14 @@ function checkData(cs, CH) {
     var code = g.code || '(未編號)';
     if (!g.name) I.t3.push(code + ' 作業場所名稱');
     var named = (g.items || []).filter(function (i) { return i.name && String(i.name).trim(); });
-    var hasLegal = named.some(function (i) { var nm0 = String(i.name).trim(); if (PHYS.test(nm0)) return false; var c0 = findChem(idx, nm0); return !(c0 && (c0.m === '否' || c0.m === '依場所判斷')); });
+    var hasLegal = named.some(function (i) { var nm0 = String(i.name).trim(); if (PHYS.test(nm0) || DIRECT.test(nm0)) return false; var c0 = findChem(idx, nm0); return !(c0 && (c0.m === '否' || c0.m === '依場所判斷')); });
     if (hasLegal && !(parseFloat(g.people) > 0)) I.t3.push(code + ' 作業人數');
     var miss = [];
     named.forEach(function (it) {
       var nm = String(it.name).trim();
       var ch = findChem(idx, nm);
       if (/噪音/.test(nm) && !/區域|個人|劑量/.test(String(it.method || '') + nm)) I.other.push(code + ' 噪音：請選區域或個人（劑量）');
+      if (DIRECT.test(nm)) return;
       if (PHYS.test(nm) || (ch && (ch.m === '否' || ch.m === '依場所判斷'))) {
         if (it.cur === '' || it.cur === null || it.cur === undefined) I.t9.push(code + ' ' + nm + ' 現況採樣點數（維持現況項目）');
         return;
@@ -481,18 +484,18 @@ function itemInfo(it){
 }
 function itemStatus(it){
   if(!it.name)return'';
+  if(DIRECT.test(it.name))return'<span class="badge warn">直讀式，不適用</span>';
   if(PHYS.test(it.name))return'<span class="badge warn">物理性，不計</span>';
   var inf=itemInfo(it);var lg=legalOf(inf.ch);var s='';
   if(lg==='no')return'<span class="badge bad">非法定，不計</span>';
   if(lg==='unknown')s+='<span class="badge bad">查無</span> ';
-  if(lg==='check')s+='<span class="badge warn">法定待確認</span> ';
   if(inf.ratio!==null)s+='<span class="pct">'+(inf.ratio*100<0.01?'<0.01':(inf.ratio*100).toFixed(inf.ratio*100<1?2:1))+'%</span>';
   else if(isNaN(inf.pel))s+='<span class="badge warn">PEL待輸入</span>';
   return s;
 }
 function rowKind(it){
   if(!it.name)return'';
-  if(PHYS.test(it.name))return'k-gray';
+  if(DIRECT.test(it.name)||PHYS.test(it.name))return'k-gray';
   var inf=itemInfo(it);var lg=legalOf(inf.ch);
   if(lg==='no'||(inf.ch&&inf.ch.m==='依場所判斷'))return'k-gray';
   if(it.isNew)return lg==='unknown'?'k-red':'k-green';
@@ -507,7 +510,7 @@ function itemRow(g,it,gi,ii){
   return'<tr data-i="'+ii+'" class="'+kd+'">'+
   '<td><input data-f="name" list="chemlist" class="'+(it.flag==='name'?'bad':'')+'" value="'+esc(it.name)+'" placeholder="中文名或 CAS">'+(it.flag==='name'?'<span class="fn">彙整表沒有此項</span>':'')+mtHtml+'</td>'+
   '<td><input data-f="cur" type="number" inputmode="numeric" min="0" class="'+(it.flag==='cur'?'bad':'')+'" value="'+esc(it.cur)+'">'+(it.flag==='cur'?'<span class="fn">採樣策略表沒有</span>':'')+'</td>'+
-  (gray?'<td class="na" colspan="2">不需填濃度，維持現況點數</td>':nw?'<td class="na" colspan="2">新增化學品：免填濃度，初始採樣每 6 個月測滿 6 個樣本 <button data-act="oldChem" class="fnb">改填濃度</button></td>':'<td><input data-f="conc" inputmode="decimal" value="'+esc(it.conc)+'" placeholder="填數字">'+(it.sflag?'<span class="fn">統計表寫在 '+esc(it.sflag.from)+'<button data-act="okS">確認無誤</button></span>':'')+'</td>'+
+  (gray?'<td class="na" colspan="2">'+(DIRECT.test(it.name||'')?'直讀式儀器，不適用（不計採樣點數）':'不需填濃度，維持現況點數')+'</td>':nw?'<td class="na" colspan="2">新增化學品：免填濃度，初始採樣每 6 個月測滿 6 個樣本 <button data-act="oldChem" class="fnb">改填濃度</button></td>':'<td><input data-f="conc" inputmode="decimal" value="'+esc(it.conc)+'" placeholder="填數字">'+(it.sflag?'<span class="fn">統計表寫在 '+esc(it.sflag.from)+'<button data-act="okS">確認無誤</button></span>':'')+'</td>'+
   '<td><select data-f="src"><option value="x95"'+((it.src||'x95')==='x95'?' selected':'')+'>統計表 X95</option><option value="single"'+(it.src==='single'?' selected':'')+'>單次結果</option></select></td>')+
   '<td class="adv-col"><select data-f="unit"><option value="">自動('+inf.unit+')</option><option value="ppm"'+(it.unit==='ppm'?' selected':'')+'>ppm</option><option value="mg/m³"'+(it.unit==='mg/m³'?' selected':'')+'>mg/m³</option></select></td>'+
   '<td class="adv-col"><input data-f="pel" value="'+esc(it.pel)+'" placeholder="'+esc(ph)+'"></td>'+
@@ -648,6 +651,7 @@ function update(regen){
   $('#warnLine').textContent=w.join(' ');
   var ex=[];if(S.nonLegal.length)ex.push('維持現況（非法定）：'+S.nonLegal.map(function(x){return x}).join('、'));
   if(S.phys.length)ex.push('維持現況（物理性）：'+S.phys.join('、'));
+  if(S.direct&&S.direct.length)ex.push('不適用（直讀式）：'+S.direct.join('、'));
   $('#extraLine').textContent=ex.join('　');
   $('#forceSay').hidden=G.complete;
   if(regen||!sayDirty){
@@ -821,6 +825,7 @@ function buildAdjDocx(R,G,st){st=st||state;
   var noPel=kp.filter(function(k){return /標準無數值/.test(k.why||'')});
   if(noPel.length)bl.push(uqA(noPel.map(function(k){return k.item})).join('、')+'依職安署公告，容許濃度標準沒有數值，故維持原測點數量');
   if(nonlegal.length)bl.push(uqA(nonlegal.map(function(k){return k.item})).join('、')+'不在新制規範內，維持現況點數');
+  if(R.sum.direct&&R.sum.direct.length)bl.push(uqA(R.sum.direct.map(function(x){return x.replace(/^\S+\s/,'')})).join('、')+'為直讀式儀器監測，不適用本次採樣點數規劃');
   if(otherPhys.length)bl.push(uqA(otherPhys.map(function(k){return k.item})).join('、')+'等物理性項目維持現況點數');
   if(bl.length){B.push(wPara('主要變動：',{after:40}));bl.forEach(function(t){B.push(wPara('・'+t,{ind:true,after:40}))})}
   H('三、各項目調整說明');
