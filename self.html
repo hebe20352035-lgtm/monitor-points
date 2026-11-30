@@ -1800,7 +1800,7 @@ $('#sgFile').onchange=async function(){
     if(!pm.length){msgs.push(e.date+' '+e.name+'（'+e.place+'）：計畫書沒有這個場所的 SEG，或該 SEG 沒有此項目，未填入');return}
     pm.forEach(function(r){
       if(!r.d.un)r.d.un=[];
-      var exact=pm.length===1&&sgNmX(r.it.name)===sgNmX(e.name)&&sgPlaceEx(r.g.name,e.place);
+      var exact=sgNmX(r.it.name)===sgNmX(e.name);
       var old=sgParse(r.d.v[j],r.d.nd[j]),clash=!!(old&&old.n!==e.n);
       if(!old||e.n>old.n||(e.n===old.n&&old.nd&&!e.nd)){r.d.v[j]=String(e.n);r.d.nd[j]=e.nd}
       if(!exact||clash)r.d.un[j]=true;
@@ -1812,7 +1812,7 @@ $('#sgFile').onchange=async function(){
   $('#sgRep').innerHTML='本次讀入 '+files.length+' 份報告、'+matchedCnt+' 筆數據；目前累計 '+dates.length+' 次監測（'+dates.join('、')+'）。可以再按一次匯入加入其他報告，會累加不會蓋掉。'+
     (notin.length?'<br>報告有、但系統這間沒有（沒有標準或不在採樣策略表）：'+esc(notin.join('、')):'')+
     (warn.length?'<br><span style="color:#B42318">'+esc(warn.join('；'))+'</span>':'')+
-    (msgs.length?'<br><span style="color:#B5651D">'+msgs.map(esc).join('<br>')+'</span>':'')+'<br>'+(function(){var c=0;rows.forEach(function(r){if(r.d.un)r.d.un.forEach(function(u){if(u)c++})});return c?'<span style="color:#B42318">紅底的 '+c+' 格不確定（名稱或場所不是完全一致、同格有不同數值，或同場所對到多個 SEG），請人工確認；按格子旁的 ✓ 或修改該格，紅底就會消失。</span> <button class="btn sm" data-sokall="1">全部確認無誤</button><br>':''})()+'請核對後按「套用到系統」。'};
+    (msgs.length?'<br><span style="color:#B5651D">'+msgs.map(esc).join('<br>')+'</span>':'')+'<br>'+(function(){var c=0;rows.forEach(function(r){if(r.d.un)r.d.un.forEach(function(u){if(u)c++})});return c?'<span style="color:#B42318">紅底的 '+c+' 格不確定（化學品名稱不是完全一致，或同格有不同數值），請人工確認；按格子旁的 ✓ 或修改該格，紅底就會消失。</span> <button class="btn sm" data-sokall="1">全部確認無誤</button><br>':''})()+'請核對後按「套用到系統」。'};
 $('#sgApply').onclick=function(){
   var n=0,low=[];sgRows().forEach(function(r){var c=sgCalc(r);if(c.x==null)return;
     r.it.conc=sgFmt(c.x);r.it.src=c.mode==='max'?'single':'x95';if(r.it.sflag)delete r.it.sflag;if(r.it.flag==='name')delete r.it.flag;n++;if(c.mode==='max')low.push(r.g.code+' '+r.it.name+'（'+c.n+'次，取最高值）')});
