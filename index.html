@@ -1791,7 +1791,7 @@ $('#sgFile').onchange=async function(){
       var exact=sgNmX(r.it.name)===sgNmX(e.name)&&(viaName||pm.length===1);
       var old=sgParse(r.d.v[j],r.d.nd[j]),clash=!!(old&&old.n!==e.n);
       if(!old||e.n>old.n||(e.n===old.n&&old.nd&&!e.nd)){r.d.v[j]=String(e.n);r.d.nd[j]=e.nd}
-      if(!exact||(clash&&!viaName))r.d.un[j]=true;
+      if(!exact||(clash&&!viaName))r.d.un[j]=true;else if(viaName)r.d.un[j]=false;
       if(used.indexOf(ei)<0){used.push(ei);matchedCnt++}})});
   var inPlan={};rows.forEach(function(r){inPlan[r.it.name]=1});
   var notin=[];all.forEach(function(e){var hit=rows.some(function(r){return sgSameChem(r.it.name,e.name)});if(!hit&&notin.indexOf(e.name)<0)notin.push(e.name)});
