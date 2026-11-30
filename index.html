@@ -72,7 +72,7 @@ textarea.say{width:100%;min-height:210px;line-height:1.7}
 .chip{border:1px solid var(--line);background:#fff;border-radius:14px;padding:3px 12px;cursor:pointer;font-size:13px}
 .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .sgtable{border-collapse:collapse;min-width:100%}.sgtable th,.sgtable td{border:1px solid var(--line);padding:3px 4px;text-align:center;font-size:14px;vertical-align:middle}.sgtable th{background:var(--soft);white-space:nowrap}
-.sgv{width:62px;text-align:center}.sgd{width:76px;text-align:center}.sgb{font-weight:700}.sgv.sgt{font-weight:400}.sglt{padding:2px 6px;margin-left:2px;color:var(--ink3)}.sglt.on{background:var(--accent);color:#fff;border-color:var(--accent)}.sgmode{font-size:12px;padding:2px 4px;max-width:96px}.sg1{color:#1b7a46}.sg2{color:var(--warm);font-weight:600}.sg3{color:var(--bad);font-weight:700}
+.sgv.sgu{background:#FDE7E7;border-color:#B42318;color:#B42318}.sgv{width:62px;text-align:center}.sgd{width:76px;text-align:center}.sgb{font-weight:700}.sgv.sgt{font-weight:400}.sglt{padding:2px 6px;margin-left:2px;color:var(--ink3)}.sglt.on{background:var(--accent);color:#fff;border-color:var(--accent)}.sgmode{font-size:12px;padding:2px 4px;max-width:96px}.sg1{color:#1b7a46}.sg2{color:var(--warm);font-weight:600}.sg3{color:var(--bad);font-weight:700}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:50;display:none;align-items:center;justify-content:center;padding:14px}
 .modal.show{display:flex}
 .modal .box{background:#fff;border-radius:12px;padding:14px;max-width:760px;width:100%;max-height:90vh;overflow:auto}
@@ -1194,6 +1194,7 @@ function parseStatTokens(tk,codes){
 function statMatch(itemName,statName){
   var a=normT(itemName),b=normT(statName);if(!a||!b)return false;
   if(a===b)return true;
+  if(!/粉塵/.test(a+b)){var xa=findChem(IDX,itemName),xb=findChem(IDX,statName);if(xa&&xb)return xa===xb}
   var ca=a.replace(/[\(\)]/g,''),cb=b.replace(/[\(\)]/g,'');
   var core=function(s){return s.replace(/\(.*?\)/g,'').replace(/總|可呼吸性/g,'')};
   var wantT=/總粉塵/.test(b),wantR=/可呼吸/.test(b);
@@ -1690,7 +1691,7 @@ function sgRender(){
   var h='<tr><th>SEG</th><th>監測場所</th><th>化學品</th><th>容許濃度</th>'+SG.dates.map(function(d,j){return'<th><input class="sgd" data-sd="'+j+'" value="'+esc(d)+'" placeholder="日期"></th>'}).join('')+'<th>第95百分位／最高值</th><th>取值方式</th><th>暴露等級</th></tr>';
   rows.forEach(function(r,i){var c=sgCalc(r);
     h+='<tr><td>'+esc(r.g.code)+'</td><td style="text-align:left;min-width:90px">'+esc(r.g.name||'')+'</td><td style="text-align:left">'+esc(r.it.name)+'</td><td>'+(isNaN(r.inf.pel)?'?':r.inf.pel)+' '+esc(r.inf.unit)+'</td>'+
-    SG.dates.map(function(d,j){var p=sgParse(r.d.v[j],r.d.nd[j]);return'<td style="white-space:nowrap"><input class="sgv '+(p&&!p.nd?'sgb':'sgt')+'" data-sk="'+esc(r.k)+'" data-sc="'+j+'" value="'+esc(r.d.v[j])+'"><button class="btn sm sglt'+(r.d.nd[j]?' on':'')+'" data-slt="'+esc(r.k)+'|'+j+'" title="報告上有「<」就按亮">&lt;</button></td>'}).join('')+
+    SG.dates.map(function(d,j){var p=sgParse(r.d.v[j],r.d.nd[j]);return'<td style="white-space:nowrap"><input class="sgv '+(p&&!p.nd?'sgb':'sgt')+(r.d.un&&r.d.un[j]?' sgu':'')+'" data-sk="'+esc(r.k)+'" data-sc="'+j+'" value="'+esc(r.d.v[j])+'"><button class="btn sm sglt'+(r.d.nd[j]?' on':'')+'" data-slt="'+esc(r.k)+'|'+j+'" title="報告上有「<」就按亮">&lt;</button></td>'}).join('')+
     '<td>'+(c.x==null?'—':'<b>'+sgFmt(c.x)+'</b>')+'</td><td class="hint"><select class="sgmode" data-smk="'+esc(r.k)+'"><option value=""'+(!r.d.mode?' selected':'')+'>自動</option><option value="p95"'+(r.d.mode==='p95'?' selected':'')+'>第95百分位</option><option value="max"'+(r.d.mode==='max'?' selected':'')+'>最高值</option></select><div>'+esc(c.method)+'</div></td><td class="'+(c.lv==='第三級'?'sg3':c.lv==='第二級'?'sg2':'sg1')+'">'+esc(c.lv||'')+'</td></tr>'});
   $('#sgTb').innerHTML=h;
   $('#sgEmpty').style.display=rows.length?'none':'block'}
@@ -1700,7 +1701,7 @@ $('#sgClose').onclick=function(){$('#sgModal').classList.remove('show')};
 $('#sgModal').addEventListener('change',function(e){var t=e.target;
   if(t.dataset.smk){var dm=SG.vals[t.dataset.smk];if(dm){dm.mode=t.value;sgSave();setTimeout(sgRender,0)}return}
   if(t.dataset.sd!=null){SG.dates[+t.dataset.sd]=t.value.trim();sgSave();return}
-  if(t.dataset.sk){var d=SG.vals[t.dataset.sk],j=+t.dataset.sc,raw=t.value.trim();if(/[<＜]/.test(raw))d.nd[j]=true;d.v[j]=raw.replace(/[<＜]/g,'');sgSave();setTimeout(sgRender,0)}});
+  if(t.dataset.sk){var d=SG.vals[t.dataset.sk],j=+t.dataset.sc,raw=t.value.trim();if(/[<＜]/.test(raw))d.nd[j]=true;d.v[j]=raw.replace(/[<＜]/g,'');if(d.un)d.un[j]=false;sgSave();setTimeout(sgRender,0)}});
 $('#sgModal').addEventListener('click',function(e){var t=e.target;
   if(t.dataset.slt){var q=t.dataset.slt.split('|'),j=+q.pop(),k=q.join('|');var d=SG.vals[k];d.nd[j]=!d.nd[j];sgSave();sgRender()}});
 $('#sgAddR').onclick=function(){if(SG.dates.length>=30){alert('最多 30 次');return}SG.dates.push('');Object.keys(SG.vals).forEach(function(k){SG.vals[k].v.push('');SG.vals[k].nd.push(false)});sgSave();sgRender()};
@@ -1720,7 +1721,7 @@ async function sgReadSummary(buf){
       tg=tg.replace(/^\/?(xl\/)?/,'');paths.push({name:s.getAttribute('name')||'',path:'xl/'+tg})})
   }catch(e){}
   if(!paths.length)(await unzipList(buf)).filter(function(n){return /^xl\/worksheets\/sheet\d+\.xml$/.test(n)}).sort().forEach(function(n){paths.push({name:'',path:n})});
-  paths.sort(function(a,b){return(/彙整/.test(b.name)?1:0)-(/彙整/.test(a.name)?1:0)});
+  if(paths.some(function(p){return /彙整/.test(p.name)}))paths=paths.filter(function(p){return /彙整/.test(p.name)});
   for(var q=0;q<paths.length;q++){
     var xml;try{xml=await unzipEntry(buf,paths[q].path)}catch(e){continue}
     var d=new DOMParser().parseFromString(xml,'application/xml'),g=[];
@@ -1750,6 +1751,8 @@ async function sgReadSummary(buf){
   return null}
 function sgNm(s){return String(s||'').replace(/(乙二醇|丙二醇|二乙二醇|二丙二醇)單/,'$1')}
 function sgSameChem(a,b){a=sgNm(a);b=sgNm(b);if(statMatch(a,b))return true;var x=findChem(IDX,a),y=findChem(IDX,b);return!!(x&&y&&x===y)}
+function sgNmX(x){var t=String(sgNm(x)).replace(/[\s()（）]/g,'');if(/粉塵/.test(t))return '粉塵:'+(/可呼吸/.test(t)?'R':(/總/.test(t)?'T':t));return t}
+function sgPlaceEx(gname,place){var p=String(place||'').replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線/g,'').trim();return!!p&&p===String(gname||'').trim()}
 function sgPlaceOK(gname,place){var p=String(place||'').replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線/g,'').trim(),g=String(gname||'').trim();return!!(p&&g&&(g.indexOf(p)>=0||p.indexOf(g)>=0))}
 $('#sgImp').onclick=function(){$('#sgFile').click()};
 $('#sgFile').onchange=async function(){
@@ -1765,8 +1768,8 @@ $('#sgFile').onchange=async function(){
   oldD.forEach(function(d){if(d&&dates.indexOf(d)<0)dates.push(d)});
   all.forEach(function(e){if(dates.indexOf(e.date)<0)dates.push(e.date)});dates.sort();
   if(dates.length>30){msgs.push('超過 30 次，只取最近 30 次');dates=dates.slice(-30)}
-  var nv={};Object.keys(oldV).forEach(function(k){var o=oldV[k],a={v:dates.map(function(){return''}),nd:dates.map(function(){return false})};
-    oldD.forEach(function(d,j){var n=dates.indexOf(d);if(d&&n>=0){a.v[n]=o.v[j]||'';a.nd[n]=!!o.nd[j]}});nv[k]=a});
+  var nv={};Object.keys(oldV).forEach(function(k){var o=oldV[k],a={v:dates.map(function(){return''}),nd:dates.map(function(){return false}),un:dates.map(function(){return false})};
+    oldD.forEach(function(d,j){var n=dates.indexOf(d);if(d&&n>=0){a.v[n]=o.v[j]||'';a.nd[n]=!!o.nd[j];a.un[n]=!!(o.un&&o.un[j])}});nv[k]=a});
   SG={dates:dates,vals:nv};
   var rows=sgRows(),used=[],matchedCnt=0;
   all.forEach(function(e,ei){
@@ -1774,10 +1777,13 @@ $('#sgFile').onchange=async function(){
     var cand=rows.filter(function(r){return sgSameChem(r.it.name,e.name)});
     if(!cand.length)return;
     var pm=cand.filter(function(r){return sgPlaceOK(r.g.name,e.place)});
-    var tg=pm.length?pm:(cand.length===1?cand:[]);
-    if(!tg.length){msgs.push(e.date+' '+e.name+'（'+e.place+'）：對不到 SEG，請手動填');return}
-    tg.forEach(function(r){var cur=sgParse(r.d.v[j],r.d.nd[j]);
-      if(!cur||e.n>cur.n||(e.n===cur.n&&cur.nd&&!e.nd)){r.d.v[j]=String(e.n);r.d.nd[j]=e.nd}
+    if(!pm.length){msgs.push(e.date+' '+e.name+'（'+e.place+'）：計畫書沒有這個場所的 SEG，或該 SEG 沒有此項目，未填入');return}
+    pm.forEach(function(r){
+      if(!r.d.un)r.d.un=[];
+      var exact=pm.length===1&&sgNmX(r.it.name)===sgNmX(e.name)&&sgPlaceEx(r.g.name,e.place);
+      var old=sgParse(r.d.v[j],r.d.nd[j]),clash=!!(old&&old.n!==e.n);
+      if(!old||e.n>old.n||(e.n===old.n&&old.nd&&!e.nd)){r.d.v[j]=String(e.n);r.d.nd[j]=e.nd}
+      if(!exact||clash)r.d.un[j]=true;
       if(used.indexOf(ei)<0){used.push(ei);matchedCnt++}})});
   var inPlan={};rows.forEach(function(r){inPlan[r.it.name]=1});
   var notin=[];all.forEach(function(e){var hit=rows.some(function(r){return sgSameChem(r.it.name,e.name)});if(!hit&&notin.indexOf(e.name)<0)notin.push(e.name)});
@@ -1786,7 +1792,7 @@ $('#sgFile').onchange=async function(){
   $('#sgRep').innerHTML='本次讀入 '+files.length+' 份報告、'+matchedCnt+' 筆數據；目前累計 '+dates.length+' 次監測（'+dates.join('、')+'）。可以再按一次匯入加入其他報告，會累加不會蓋掉。'+
     (notin.length?'<br>報告有、但系統這間沒有（沒有標準或不在採樣策略表）：'+esc(notin.join('、')):'')+
     (warn.length?'<br><span style="color:#B42318">'+esc(warn.join('；'))+'</span>':'')+
-    (msgs.length?'<br><span style="color:#B5651D">'+msgs.map(esc).join('<br>')+'</span>':'')+'<br>請核對後按「套用到系統」。'};
+    (msgs.length?'<br><span style="color:#B5651D">'+msgs.map(esc).join('<br>')+'</span>':'')+'<br>'+(function(){var c=0;rows.forEach(function(r){if(r.d.un)r.d.un.forEach(function(u){if(u)c++})});return c?'<span style="color:#B42318">紅底的 '+c+' 格不確定（名稱或場所不是完全一致、同格有不同數值，或同場所對到多個 SEG），請人工確認；修改該格後紅底會消失。</span><br>':''})()+'請核對後按「套用到系統」。'};
 $('#sgApply').onclick=function(){
   var n=0,low=[];sgRows().forEach(function(r){var c=sgCalc(r);if(c.x==null)return;
     r.it.conc=sgFmt(c.x);r.it.src=c.mode==='max'?'single':'x95';if(r.it.sflag)delete r.it.sflag;if(r.it.flag==='name')delete r.it.flag;n++;if(c.mode==='max')low.push(r.g.code+' '+r.it.name+'（'+c.n+'次，取最高值）')});
