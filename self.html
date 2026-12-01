@@ -1803,6 +1803,7 @@ $('#sgFile').onchange=async function(){
     if(!cand.length)return;
     var pm=cand.filter(function(r){return sgAliasOK(r.g.code,e.place)||sgPlaceEx(r.g.name,e.place)}),viaName=pm.length>0;
     if(!pm.length)pm=cand.filter(function(r){return sgPlaceOK(r.g.name,e.place)});
+    if(!pm.length&&cand.length===1){pm=cand;viaName=true}
     if(!pm.length){msgs.push(e.date+' '+e.name+'（'+e.place+'）：計畫書沒有這個場所的 SEG，或該 SEG 沒有此項目，未填入（可在該 SEG 的「報告場所名稱」手打這個名稱）');return}
     pm.forEach(function(r){
       if(!r.d.un)r.d.un=[];
