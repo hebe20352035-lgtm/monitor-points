@@ -1766,10 +1766,11 @@ function sgSameChem(a,b){a=sgNm(a);b=sgNm(b);if(statMatch(a,b))return true;var x
   /* 報告只寫簡稱（如「錳」），計畫書寫全名（錳及其無機化合物）：同 CAS 且其中一邊是簡稱別名才算同一個，並由 exact 判斷反紅請人工確認 */
   return!!(x&&y&&x.c&&x.c===y.c&&(normName(a)!==normName(x.z)||normName(b)!==normName(y.z)))}
 function sgNmX(x){var t=String(sgNm(x)).replace(/[\s()（）]/g,'');if(/粉塵/.test(t))return '粉塵:'+(/可呼吸/.test(t)?'R':(/總/.test(t)?'T':t));return t}
-function sgPlaceEx(gname,place){var p=String(place||'').replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線/g,'').trim();return!!p&&p===String(gname||'').trim()}
-function sgPlN(x){return String(x||'').replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線/g,'').replace(/\s/g,'').trim()}
+function sgPlaceEx(gname,place){var p=sgBld(place).replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線/g,'').trim();return!!p&&p===String(gname||'').trim()}
+function sgBld(x){return String(x||'').replace(/^\s*[A-Za-z0-9\-]*棟\s*(\d+\s*[Ff樓])?\s*/,'').replace(/^\s*\d+\s*[Ff樓]\s*/,'')}
+function sgPlN(x){return sgBld(x).replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線/g,'').replace(/\s/g,'').trim()}
 function sgAliasOK(code,place){var p=sgPlN(place);if(!p)return false;return String((SG.alias||{})[String(code).toUpperCase()]||'').split(/[、,，;；\n]+/).some(function(a){return sgPlN(a)&&sgPlN(a)===p})}
-function sgPlaceOK(gname,place){var p=String(place||'').replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線/g,'').trim(),g=String(gname||'').trim();return!!(p&&g&&(g.indexOf(p)>=0||p.indexOf(g)>=0))}
+function sgPlaceOK(gname,place){var p=sgBld(place).replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線/g,'').trim(),g=String(gname||'').trim();return!!(p&&g&&(g.indexOf(p)>=0||p.indexOf(g)>=0))}
 $('#sgImp').onclick=function(){$('#sgFile').click()};
 $('#sgFile').onchange=async function(){
   var files=Array.prototype.slice.call(this.files||[]);this.value='';if(!files.length)return;
@@ -1798,7 +1799,7 @@ $('#sgFile').onchange=async function(){
     if(!pm.length){msgs.push(e.date+' '+e.name+'（'+e.place+'）：計畫書沒有這個場所的 SEG，或該 SEG 沒有此項目，未填入（可在該 SEG 的「報告場所名稱」手打這個名稱）');return}
     pm.forEach(function(r){
       if(!r.d.un)r.d.un=[];
-      var exact=sgNmX(r.it.name)===sgNmX(e.name)&&(viaName||pm.length===1);
+      var _x=findChem(IDX,sgNm(r.it.name)),_y=findChem(IDX,sgNm(e.name)),exact=(sgNmX(r.it.name)===sgNmX(e.name)||!!(_x&&_y&&_x===_y&&!/粉塵/.test(e.name)))&&(viaName||pm.length===1);
       var old=sgParse(r.d.v[j],r.d.nd[j]),clash=!!(old&&old.n!==e.n);
       if(!old||e.n>old.n||(e.n===old.n&&old.nd&&!e.nd)){r.d.v[j]=String(e.n);r.d.nd[j]=e.nd}
       if(!exact||(clash&&!viaName))r.d.un[j]=true;else if(viaName)r.d.un[j]=false;
