@@ -1780,7 +1780,9 @@ async function sgReadSummary(buf){
     return out}
   return null}
 function sgNm(s){return String(s||'').replace(/(乙二醇|丙二醇|二乙二醇|二丙二醇)單/,'$1')}
-function sgSameChem(a,b){a=sgNm(a);b=sgNm(b);if(statMatch(a,b))return true;var x=findChem(IDX,a),y=findChem(IDX,b);return!!(x&&y&&x===y)}
+function sgSameChem(a,b){a=sgNm(a);b=sgNm(b);if(statMatch(a,b))return true;var x=findChem(IDX,a),y=findChem(IDX,b);if(x&&y&&x===y)return true;
+  /* 報告只寫簡稱（如「錳」），計畫書寫全名（錳及其無機化合物）：同 CAS 且其中一邊是簡稱別名才算同一個，並由 exact 判斷反紅請人工確認 */
+  return!!(x&&y&&x.c&&x.c===y.c&&(normName(a)!==normName(x.z)||normName(b)!==normName(y.z)))}
 function sgNmX(x){var t=String(sgNm(x)).replace(/[\s()（）]/g,'');if(/粉塵/.test(t))return '粉塵:'+(/可呼吸/.test(t)?'R':(/總/.test(t)?'T':t));return t}
 function sgPlaceEx(gname,place){var p=String(place||'').replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線/g,'').trim();return!!p&&p===String(gname||'').trim()}
 function sgPlN(x){return String(x||'').replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線/g,'').replace(/\s/g,'').trim()}
