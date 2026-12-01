@@ -1285,8 +1285,8 @@ async function parseDocx(file){
       var s2;
       if(code2==='全廠'){s2=segOf('全廠',place||'全廠區','','')}
       else{s2=segs[code2];if(!s2){s2=segOf(code2,place,'',(String(rw[c9p]||'').match(/\d+/)||[''])[0]);res.notes.push(code2+' 只出現在採樣策略表，不在彙整表中')}
-        else{var pp=(String(rw[c9p]||'').match(/\d+/)||[''])[0];if(pp&&!s2.people)s2.people=pp;if(pp&&s2.people&&pp!==s2.people&&!(s2.flag&&s2.flag.people)){(s2.flag=s2.flag||{}).people={other:pp}}
-          var pn=normT(place);if(place&&s2.name&&normT(s2.name)!==pn&&!(s2.flag&&s2.flag.name)){var a1=normT(s2.name);(s2.flag=s2.flag||{}).name={other:place,soft:(a1.indexOf(pn)>=0||pn.indexOf(a1)>=0)}}}}
+        else{var pp=(String(rw[c9p]||'').match(/\d+/)||[''])[0];if(pp)s2.people=pp;
+          if(place)s2.name=place}}
       String(rw[c9i]||'').replace(/\n/g,'').split(/[、，]/).forEach(function(part){
         part=part.trim();if(!part)return;
         var mm=part.match(/^(.+?)[\(（]\s*(\d+(?:\.\d+)?)\s*[\)）]$/);
@@ -1304,15 +1304,15 @@ async function parseDocx(file){
   for(var pi=0;pi<(raw.pics||[]).length&&!statRows;pi++){var tk=await picTokens(raw.pics[pi]);statRows=parseStatTokens(tk,order.slice())}
   if(statRows&&statRows.length){res.stat=statRows}
   else res.notes.push('找不到歷年統計表（X95），濃度需另外提供');
-  res.segs=order.filter(function(c){if(c==='全廠'||segs[c].items.length)return true;res.notes.push(c+' 只在彙整表，採樣策略表沒有項目，已不列入（以採樣策略表為主）');return false}).map(function(c){var s=segs[c];s.items.forEach(function(i){if(i.cur===''&&c!=='全廠')i.flag='cur'});return{code:s.code,name:s.name,group:'',people:s.people,flag:s.flag,items:(s.items.length?s.items:[{name:'',cur:'',conc:'',src:'x95',unit:'',pel:''}]).map(function(i){var o={name:i.name,cur:i.cur,conc:'',src:'single',unit:'',pel:''};if(i.method)o.method=i.method;if(i.flag)o.flag=i.flag;if(i.sflag)o.sflag=i.sflag;return o})}});
+  res.segs=order.filter(function(c){if(c==='全廠'||segs[c].items.length)return true;return false}).map(function(c){var s=segs[c];s.items.forEach(function(i){if(i.cur===''&&c!=='全廠')i.flag='cur'});return{code:s.code,name:s.name,group:'',people:s.people,flag:s.flag,items:(s.items.length?s.items:[{name:'',cur:'',conc:'',src:'x95',unit:'',pel:''}]).map(function(i){var o={name:i.name,cur:i.cur,conc:'',src:'single',unit:'',pel:''};if(i.method)o.method=i.method;if(i.flag)o.flag=i.flag;if(i.sflag)o.sflag=i.sflag;return o})}});
   if(res.stat){var applied=0;
     res.stat.forEach(function(sr){var sg=res.segs.filter(function(g){return g.code===sr.seg})[0];
-      if(!sg){res.notes.push('統計表 '+sr.seg+'：計畫書沒有這個 SEG');return}
+      if(!sg){return}
       var hits=sg.items.filter(function(i){return statMatch(i.name,sr.name)});var sfrom='';
       if(!hits.length){
         var alt=[];res.segs.forEach(function(g2){if(g2===sg)return;var h2=g2.items.filter(function(i){return statMatch(i.name,sr.name)});if(h2.length)alt.push({g:g2,h:h2})});
         if(alt.length===1&&sr.x95){hits=alt[0].h;sfrom=sr.seg+'→'+alt[0].g.code;sg=alt[0].g}
-        else{res.notes.push('統計表 '+sr.seg+' '+sr.name+'：找不到對應的化學品');return}}
+        else{return}}
       if(!sr.x95){res.notes.push('統計表 '+sr.seg+' '+sr.name+'：沒有第95百分位數值');return}
       var mm=normT(sr.name).match(/第(.)種粉塵\((總|可呼吸性)粉塵\)/);
       hits.forEach(function(i){if(mm&&/粉塵/.test(i.name)&&!/總|可呼吸/.test(i.name))i.name='第'+mm[1]+'種'+mm[2]+'粉塵';if(sfrom)i.sflag={from:sr.seg,to:sg.code};i.conc=sr.x95;i.src='x95';i.unit=/mg/i.test(sr.unit)?'mg/m³':(/ppm/i.test(sr.unit)?'ppm':'');applied++})});
@@ -1418,12 +1418,12 @@ function applyStatTable(rows){
   var rep={ok:0,notes:[]};
   rows.forEach(function(sr){
     var sg=state.segs.filter(function(g){return String(g.code).toUpperCase()===sr.seg})[0];
-    if(!sg){rep.notes.push(sr.seg+' '+sr.name+'：系統沒有這個 SEG');return}
+    if(!sg){return}
     var hits=sg.items.filter(function(i){return i.name&&statMatch(i.name,sr.name)}),alt='';
     if(!hits.length){
       var a2=[];state.segs.forEach(function(g2){if(g2===sg)return;var h2=g2.items.filter(function(i){return i.name&&statMatch(i.name,sr.name)});if(h2.length)a2.push({g:g2,h:h2})});
       if(a2.length===1){hits=a2[0].h;alt=a2[0].g.code}
-      else{rep.notes.push(sr.seg+' '+sr.name+'：找不到對應的化學品');return}}
+      else{return}}
     hits.forEach(function(i){
       i.conc=sr.x95;i.src='x95';
       if(/mg/i.test(sr.unit))i.unit='mg/m³';else if(/ppm/i.test(sr.unit))i.unit='ppm';
