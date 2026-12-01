@@ -72,7 +72,7 @@ textarea.say{width:100%;min-height:210px;line-height:1.7}
 .chip{border:1px solid var(--line);background:#fff;border-radius:14px;padding:3px 12px;cursor:pointer;font-size:13px}
 .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .sgtable{border-collapse:collapse;min-width:100%}.sgtable th,.sgtable td{border:1px solid var(--line);padding:3px 4px;text-align:center;font-size:14px;vertical-align:middle}.sgtable th{background:var(--soft);white-space:nowrap}
-.sgok{padding:2px 6px;margin-left:2px;color:#1b7a46;border-color:#1b7a46}.sgv.sgu{background:#FDE7E7;border-color:#B42318;color:#B42318}.sgv{width:62px;text-align:center}.sgd{width:76px;text-align:center}.sgb{font-weight:700}.sgv.sgt{font-weight:400}.sglt{padding:2px 6px;margin-left:2px;color:var(--ink3)}.sglt.on{background:var(--accent);color:#fff;border-color:var(--accent)}.sgal{display:block;width:100%;margin-top:3px;font-size:11px;padding:2px 4px;border:1px dashed #A8B3AE;border-radius:4px;background:#FAFCFB}
+.sgok{padding:2px 6px;margin-left:2px;color:#1b7a46;border-color:#1b7a46}.sgv.sgu{background:#FDE7E7;border-color:#B42318;color:#B42318}.sgv{width:86px;min-width:86px;text-align:center}.sgd{width:76px;text-align:center}.sgb{font-weight:700}.sgv.sgt{font-weight:400}.sglt{padding:2px 6px;margin-left:2px;color:var(--ink3)}.sglt.on{background:var(--accent);color:#fff;border-color:var(--accent)}.sgal{display:block;width:100%;margin-top:3px;font-size:11px;padding:2px 4px;border:1px dashed #A8B3AE;border-radius:4px;background:#FAFCFB}
 .farmstar{padding:1px 7px;color:#B5651D;border-color:#E3C9A8;font-size:15px}.farmstar.on{background:#FFF1D6;border-color:#E0A33B;color:#C47A00}.fold.farm.starred{background:#FFFAEB}
 .sgmode{font-size:12px;padding:2px 4px;max-width:96px}.sg1{color:#1b7a46}.sg2{color:var(--warm);font-weight:600}.sg3{color:var(--bad);font-weight:700}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:50;display:none;align-items:center;justify-content:center;padding:14px}
@@ -187,13 +187,13 @@ tr.segsep td{background:#F3F6F4;font-weight:600;font-size:13px;color:var(--ink2)
 
 </main>
 
-<div class="modal" id="sgModal"><div class="box" style="max-width:1150px">
+<div class="modal" id="sgModal"><div class="box" style="max-width:98vw;width:98vw">
   <div class="row" style="justify-content:space-between"><b>統計表產生器</b><button class="btn sm del" id="sgClose">關閉</button></div>
   <div class="hint" style="margin:4px 0 6px">化學品直接帶入目前的 SEG（物理性、新增化學品、沒有容許濃度標準的不列）。數值只打數字，報告上有「&lt;」的按旁邊 &lt; 鈕（細體）。同一次有兩個測點用 / 隔開（例 12.4/0.804），取較高值。6 次以上用第95百分位，未滿 6 次取最高值。日期只有匯出 Excel 時用到（民國 yymmdd）。</div>
   <div class="row" style="margin-bottom:8px"><button class="btn pri" id="sgImp">匯入歷年報告（Excel）</button><input type="file" id="sgFile" multiple accept=".xlsx,.xlsm" hidden><button class="btn sm" id="sgAddR">＋新增一次監測</button><button class="btn sm" id="sgDelR">－刪最後一次</button><button class="btn pri" id="sgApply">套用到系統</button><button class="btn" id="sgExp">匯出統計表 Excel</button><button class="btn sm del" id="sgClear">清空數值</button></div>
   <div id="sgRep" class="hint" style="margin-bottom:6px"></div>
   <div id="sgEmpty" class="hint" style="display:none">目前沒有需要填統計表的化學品。</div>
-  <div style="overflow-x:auto"><table class="sgtable" id="sgTb"></table></div>
+  <div id="sgWrap" style="overflow-x:auto"><table class="sgtable" id="sgTb"></table></div>
 </div></div>
 <div class="modal" id="concModal"><div class="box">
   <b>貼上上一次濃度（單次結果）</b>
@@ -1697,12 +1697,14 @@ function sgRender(){
   var rows=sgRows();
   var h='<tr><th>SEG</th><th>監測場所<div class="hint" style="font-weight:400">下方可手打報告上的場所名稱</div></th><th>化學品</th><th>容許濃度</th>'+SG.dates.map(function(d,j){return'<th><input class="sgd" data-sd="'+j+'" value="'+esc(d)+'" placeholder="日期"></th>'}).join('')+'<th>第95百分位／最高值</th><th>取值方式</th><th>暴露等級</th></tr>';
   rows.forEach(function(r,i){var c=sgCalc(r);
-    h+='<tr><td>'+esc(r.g.code)+'</td><td style="text-align:left;min-width:150px">'+esc(r.g.name||'')+'<input class="sgal" data-sal="'+esc(String(r.g.code).toUpperCase())+'" value="'+esc((SG.alias||{})[String(r.g.code).toUpperCase()]||'')+'" placeholder="報告場所名稱（手打，多個用、）"></td><td style="text-align:left">'+esc(r.it.name)+'</td><td>'+(isNaN(r.inf.pel)?'?':r.inf.pel)+' '+esc(r.inf.unit)+'</td>'+
+    h+='<tr><td>'+esc(r.g.code)+'</td><td style="text-align:left;min-width:150px">'+esc(r.g.name||'')+'<input class="sgal" data-sal="'+esc(String(r.g.code).toUpperCase())+'" value="'+esc((SG.alias||{})[String(r.g.code).toUpperCase()]||'')+'" placeholder="報告場所名稱（手打，多個用、）"></td><td style="text-align:left;min-width:96px">'+esc(r.it.name)+'</td><td style="white-space:nowrap">'+(isNaN(r.inf.pel)?'?':r.inf.pel)+' '+esc(r.inf.unit)+'</td>'+
     SG.dates.map(function(d,j){var p=sgParse(r.d.v[j],r.d.nd[j]);return'<td style="white-space:nowrap"><input class="sgv '+(p&&!p.nd?'sgb':'sgt')+(r.d.un&&r.d.un[j]?' sgu':'')+'" data-sk="'+esc(r.k)+'" data-sc="'+j+'" value="'+esc(r.d.v[j])+'">'+(r.d.un&&r.d.un[j]?'<button class="btn sm sgok" data-sok="'+esc(r.k)+'|'+j+'" title="確認無誤，取消紅底">✓</button>':'')+'<button class="btn sm sglt'+(r.d.nd[j]?' on':'')+'" data-slt="'+esc(r.k)+'|'+j+'" title="報告上有「<」就按亮">&lt;</button></td>'}).join('')+
     '<td>'+(c.x==null?'—':'<b>'+sgFmt(c.x)+'</b>')+'</td><td class="hint"><select class="sgmode" data-smk="'+esc(r.k)+'"><option value=""'+(!r.d.mode?' selected':'')+'>自動</option><option value="p95"'+(r.d.mode==='p95'?' selected':'')+'>第95百分位</option><option value="max"'+(r.d.mode==='max'?' selected':'')+'>最高值</option></select><div>'+esc(c.method)+'</div></td><td class="'+(c.lv==='第三級'?'sg3':c.lv==='第二級'?'sg2':'sg1')+'">'+esc(c.lv||'')+'</td></tr>'});
-  $('#sgTb').innerHTML=h;
+  $('#sgTb').innerHTML=h;sgFit();
   $('#sgEmpty').style.display=rows.length?'none':'block'}
-function sgOpen(){if(!state.segs.length){alert('請先匯入計畫書');return}$('#sgModal').classList.add('show');sgRender()}
+function sgFit(){var tb=$('#sgTb'),w=$('#sgWrap');if(!tb||!w)return;tb.style.zoom='';var cw=w.clientWidth,tw=tb.offsetWidth;if(cw>0&&tw>cw){tb.style.zoom=Math.max(0.55,(cw-18)/tw).toFixed(3)}}
+window.addEventListener('resize',function(){if($('#sgModal').classList.contains('show'))sgFit()});
+function sgOpen(){if(!state.segs.length){alert('請先匯入計畫書');return}$('#sgModal').classList.add('show');sgRender();sgFit()}
 $('#openSg').onclick=sgOpen;
 $('#sgClose').onclick=function(){$('#sgModal').classList.remove('show')};
 $('#sgModal').addEventListener('change',function(e){var t=e.target;
