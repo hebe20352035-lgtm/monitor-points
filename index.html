@@ -73,6 +73,7 @@ textarea.say{width:100%;min-height:210px;line-height:1.7}
 .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .sgtable{border-collapse:collapse;min-width:100%}.sgtable th,.sgtable td{border:1px solid var(--line);padding:3px 4px;text-align:center;font-size:14px;vertical-align:middle}.sgtable th{background:var(--soft);white-space:nowrap}
 .sgok{padding:2px 6px;margin-left:2px;color:#1b7a46;border-color:#1b7a46}.sgv.sgu{background:#FDE7E7;border-color:#B42318;color:#B42318}.sgv{width:62px;text-align:center}.sgd{width:76px;text-align:center}.sgb{font-weight:700}.sgv.sgt{font-weight:400}.sglt{padding:2px 6px;margin-left:2px;color:var(--ink3)}.sglt.on{background:var(--accent);color:#fff;border-color:var(--accent)}.sgal{display:block;width:100%;margin-top:3px;font-size:11px;padding:2px 4px;border:1px dashed #A8B3AE;border-radius:4px;background:#FAFCFB}
+.farmstar{padding:1px 7px;color:#B5651D;border-color:#E3C9A8;font-size:15px}.farmstar.on{background:#FFF1D6;border-color:#E0A33B;color:#C47A00}.fold.farm.starred{background:#FFFAEB}
 .sgmode{font-size:12px;padding:2px 4px;max-width:96px}.sg1{color:#1b7a46}.sg2{color:var(--warm);font-weight:600}.sg3{color:var(--bad);font-weight:700}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:50;display:none;align-items:center;justify-content:center;padding:14px}
 .modal.show{display:flex}
@@ -169,7 +170,7 @@ tr.segsep td{background:#F3F6F4;font-weight:600;font-size:13px;color:var(--ink2)
   <div class="card">
     <div class="row" style="justify-content:space-between"><b>各廠資料夾</b><span class="hint">匯入計畫書後自動存入，點開看進度</span></div>
     <div class="row" style="margin-top:8px"><input id="farmQ" placeholder="搜尋客戶名稱" style="flex:1 1 160px"><button class="btn sm pri" id="farmBak">匯出（壓縮檔）</button><button class="btn sm" id="farmRes">匯入（壓縮檔／檔案）</button><input type="file" id="farmResFile" accept=".zip,.json" multiple hidden></div>
-    <div class="row" style="margin-top:6px"><button class="btn sm" id="farmAll">全選／取消全選</button><button class="btn sm" id="farmDelSel" style="color:#b3261e;border-color:#e3b5b1">刪除勾選的廠</button></div>
+    <div class="row" style="margin-top:6px"><button class="btn sm" id="farmAll">全選／取消全選</button><button class="btn sm" id="farmStarF">只看★（0）</button><button class="btn sm" id="farmDelSel" style="color:#b3261e;border-color:#e3b5b1">刪除勾選的廠</button></div>
     <div class="hint" style="margin-top:6px" id="farmStat">交接：A 按「匯出」得到壓縮檔（每間廠一個資料夾，內有：資料.json、報價數量表 Word、點數調整說明 Word）→ B 按「匯入」選該壓縮檔（或解壓後的單廠 .json），就會帶入 A 的資料。勾選廠名左邊的方框可只匯出指定的廠。資料存在這台電腦的瀏覽器，清除瀏覽器資料會消失，請定期匯出。</div>
   </div>
   <div id="farmList"></div>
@@ -1516,7 +1517,7 @@ function farmFlush(){
   if(!state.fid)state.fid='f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   var a=FARMS,i=a.findIndex(function(x){return x.id===state.fid}),old=i>=0?a[i]:null;
   var R=computeX(state,SET,CH),G=checkData(state,CH),S=R.sum;
-  var rec={id:state.fid,name:fullName(state)||'（未填客戶名稱）',status:old?old.status:'進行中',note:old?old.note:'',files:old&&old.files?old.files:[],upd:Date.now(),
+  var rec={id:state.fid,name:fullName(state)||'（未填客戶名稱）',status:old?old.status:'進行中',note:old?old.note:'',star:old&&old.star?1:0,files:old&&old.files?old.files:[],upd:Date.now(),
     state:JSON.parse(JSON.stringify(state)),sayEdit:sayDirty?$('#say').value:'',style:$('#sayStyle').value,say:$('#say').value,
     quote:$('#chemTbl').innerHTML.replace(/<input[^>]*value="([^"]*)"[^>]*>/g,'$1'),fin:$('#finTbl').innerHTML,detail:$('#resTbl').innerHTML,qf:$('#qfreq').value,
     sum:{cur:S.cur,final:S.final,year:Math.round(S.finalYear*10)/10,y3:Math.round(S.finalYear*30)/10,big:S.big,complete:G.complete,count:G.count,total:state.total}};
@@ -1542,7 +1543,7 @@ async function farmInit(){
 var _update0=update;update=function(r){_update0(r);farmSchedule()};
 window.addEventListener('beforeunload',farmFlush);
 document.addEventListener('visibilitychange',function(){if(document.hidden)farmFlush()});
-var selF={};
+var selF={},onlyStar=false;
 function farmFilesHtml(f){
   var fs=f.files||[],cur=h32(JSON.stringify(f.state)+'|'+(parseInt(f.qf)||1)),cur0=h32(JSON.stringify(f.state)+'|0'),lab={quote:'報價單',adj:'調整說明'};
   var h='<h3 style="margin:12px 0 4px;font-size:15px">此廠已產生的檔案</h3>';
@@ -1552,14 +1553,16 @@ function farmFilesHtml(f){
 var FSTAT=['進行中','已報價','已寄客戶說明','完成'];
 function fdate(t){var d=new Date(t);return(d.getMonth()+1)+'/'+d.getDate()+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
 function renderFarms(){
-  var a=farmsGet().slice().sort(function(x,y){return y.upd-x.upd}),q=($('#farmQ').value||'').trim();
+  var a=farmsGet().slice().sort(function(x,y){return(y.star?1:0)-(x.star?1:0)||y.upd-x.upd}),q=($('#farmQ').value||'').trim();
+  var ns=a.filter(function(f){return f.star}).length;if($('#farmStarF'))$('#farmStarF').textContent=(onlyStar?'顯示全部':'只看★')+'（'+ns+'）';
+  if(onlyStar)a=a.filter(function(f){return f.star});
   var opened={};document.querySelectorAll('#farmList details[open]').forEach(function(d){opened[d.dataset.id]=1});
   if(q)a=a.filter(function(f){return f.name.indexOf(q)>=0});
   var el=$('#farmList');
   if(!a.length){el.innerHTML='<div class="card hint">'+(q?'找不到符合的廠':'還沒有資料。到「規劃」匯入計畫書後，會自動存到這裡。')+'</div>';return}
   el.innerHTML=a.map(function(f){
     var sm=f.sum||{};
-    return'<details class="fold farm" data-id="'+f.id+'"'+(opened[f.id]?' open':'')+'><summary><input type="checkbox" data-sel="'+f.id+'"'+(selF[f.id]?' checked':'')+' title="勾選後只匯出勾選的廠"> <b>'+esc(f.name)+'</b> <span class="badge">'+esc(f.status)+'</span> '+
+    return'<details class="fold farm'+(f.star?' starred':'')+'" data-id="'+f.id+'"'+(opened[f.id]?' open':'')+'><summary><button class="btn sm farmstar'+(f.star?' on':'')+'" data-star="'+f.id+'" title="標星號（例：已寄信等客戶回覆）">'+(f.star?'★':'☆')+'</button> <input type="checkbox" data-sel="'+f.id+'"'+(selF[f.id]?' checked':'')+' title="勾選後只匯出勾選的廠"> <b>'+esc(f.name)+'</b> <span class="badge">'+esc(f.status)+'</span> '+
       (sm.complete?'':'<span class="badge warn">待補 '+(sm.count||0)+' 項</span> ')+'<span class="hint">'+(sm.total||'—')+' 人｜每輪 '+sm.cur+' → '+sm.final+'｜'+fdate(f.upd)+(ART&&f.by?'｜<span data-by="'+esc(f.by)+'"></span>':'')+'</span> <button class="btn sm del" data-del="'+f.id+'" style="float:right">刪除</button></summary>'+
       '<div class="row" style="margin:8px 0;gap:6px"><select data-st="'+f.id+'">'+FSTAT.map(function(x){return'<option'+(x===f.status?' selected':'')+'>'+x+'</option>'}).join('')+'</select>'+
       '<button class="btn sm pri" data-open="'+f.id+'">開啟（回到規劃）</button><button class="btn sm" data-quote="'+f.id+'">報價單（Word）</button><button class="btn sm" data-word="'+f.id+'">調整說明（Word）</button><button class="btn sm" data-exp="'+f.id+'">匯出此廠檔案</button><button class="btn sm del" data-del="'+f.id+'">刪除</button></div>'+
@@ -1574,11 +1577,13 @@ function renderFarms(){
 }
 function farmUpd(id,fn,later){var f0=FARMS.find(function(x){return x.id===id});if(!f0)return;var f=JSON.parse(JSON.stringify(f0));fn(f);f.upd=Date.now();farmPut(f,later)}
 $('#farmQ').oninput=renderFarms;
+$('#farmStarF').onclick=function(){onlyStar=!onlyStar;renderFarms()};
 $('#farmList').addEventListener('change',function(e){if(e.target.dataset.sel){selF[e.target.dataset.sel]=e.target.checked;return}var id=e.target.dataset.st;if(id)farmUpd(id,function(f){f.status=e.target.value;var b=e.target.closest('details').querySelector('summary .badge');if(b)b.textContent=f.status})});
 $('#farmList').addEventListener('input',function(e){var id=e.target.dataset.note;if(id)farmUpd(id,function(f){f.note=e.target.value},true)});
 $('#farmList').addEventListener('click',function(e){
   var t=e.target.closest('button');if(!t)return;var d=t.dataset;
   var f=function(id){return farmsGet().find(function(x){return x.id===id})};
+  if(d.star){e.preventDefault();var f0=FARMS.find(function(x){return x.id===d.star});if(!f0)return;var f1=JSON.parse(JSON.stringify(f0));f1.star=f1.star?0:1;farmPut(f1);renderFarms();return}
   if(d.open){var r=f(d.open);if(!r)return;farmFlush();state=JSON.parse(JSON.stringify(r.state));state.fid=r.id;syncTop();renderSegs();sayDirty=false;$('#sayStyle').value=r.style||'1';$('#impReport').innerHTML='';save();update(true);
     if(r.sayEdit){$('#say').value=r.sayEdit;sayDirty=true}
     document.querySelector('#tabs button[data-t=plan]').click()}
