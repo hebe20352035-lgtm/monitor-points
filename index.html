@@ -1285,7 +1285,7 @@ async function parseDocx(file){
         var mt=c9m>=0?String(rw[c9m]||'').replace(/\s/g,''):'';var kk=nm+(/短時間/.test(mt)?'|短':(/噪音/.test(nm)?'|'+mt:''));
         var it=s2._i[kk];
         if(!it){it={name:nm,cur:'',conc:'',src:'single',unit:'',pel:'',method:mt};s2._i[kk]=it;s2.items.push(it)}
-        if(n!=='')it.cur=String((parseFloat(it.cur)||0)+parseFloat(n));c9++;
+        if(n!=='')it.cur=String((parseFloat(it.cur)||0)+parseFloat(n));if(code2!=='全廠'&&place){it._pl=it._pl||{};it._pl[place]=1;if(n!==''){it._pc=it._pc||{};it._pc[place]=(it._pc[place]||0)+parseFloat(n)}}c9++;
       });
     }
     res.ok.push('採樣策略彙整表：'+c9+' 筆項目點數');
@@ -1294,7 +1294,7 @@ async function parseDocx(file){
   for(var pi=0;pi<(raw.pics||[]).length&&!statRows;pi++){var tk=await picTokens(raw.pics[pi]);statRows=parseStatTokens(tk,order.slice())}
   if(statRows&&statRows.length){res.stat=statRows}
   else res.notes.push('找不到歷年統計表（X95），濃度需另外提供');
-  res.segs=order.filter(function(c){if(c==='全廠'||segs[c].items.length)return true;return false}).map(function(c){var s=segs[c];s.items.forEach(function(i){if(i.cur===''&&c!=='全廠')i.flag='cur'});return{code:s.code,name:s.name,group:'',people:s.people,flag:s.flag,items:(s.items.length?s.items:[{name:'',cur:'',conc:'',src:'x95',unit:'',pel:''}]).map(function(i){var o={name:i.name,cur:i.cur,conc:'',src:'single',unit:'',pel:''};if(i.method)o.method=i.method;if(i.flag)o.flag=i.flag;if(i.sflag)o.sflag=i.sflag;return o})}});
+  res.segs=order.filter(function(c){if(c==='全廠'||segs[c].items.length)return true;return false}).map(function(c){var s=segs[c];s.items.forEach(function(i){if(i.cur===''&&c!=='全廠')i.flag='cur'});return{code:s.code,name:s.name,_pls:s._pls,group:'',people:s.people,flag:s.flag,items:(s.items.length?s.items:[{name:'',cur:'',conc:'',src:'x95',unit:'',pel:''}]).map(function(i){var o={name:i.name,cur:i.cur,conc:'',src:'single',unit:'',pel:''};if(i.method)o.method=i.method;if(i.flag)o.flag=i.flag;if(i.sflag)o.sflag=i.sflag;if(i._pl)o._pl=i._pl;if(i._pc)o._pc=i._pc;return o})}});
   if(res.stat){var applied=0;
     res.stat.forEach(function(sr){var sg=res.segs.filter(function(g){return g.code===sr.seg})[0];
       if(!sg){return}
@@ -1309,6 +1309,13 @@ async function parseDocx(file){
     res.segs.forEach(function(g){g.items.forEach(function(i){if(i.sflag)res.notes.push('統計表寫在 '+i.sflag.from+'「'+i.name+'」，但採樣策略表這項在 '+i.sflag.to+'，已先填入 '+i.sflag.to+'，請確認 SEG 代號')})});
     res.ok.push('歷年統計表：讀到 '+res.stat.length+' 列，填入 '+applied+' 項 X95');
   }
+  var spl=[];res.segs.forEach(function(g){
+    if(g._pls&&g._pls.length>1){g._pls.forEach(function(pl){
+      var its=g.items.filter(function(i){return i._pl&&i._pl[pl]}).map(function(i){var o=JSON.parse(JSON.stringify(i));var c=i._pc&&i._pc[pl]!==undefined?String(i._pc[pl]):'';o.cur=c;if(c==='')o.flag='cur';else if(o.flag==='cur')delete o.flag;delete o._pl;delete o._pc;return o});
+      if(its.length)spl.push({code:g.code,name:pl,group:g.group,people:g.people,flag:g.flag,items:its})});
+    }else{g.items.forEach(function(i){delete i._pl;delete i._pc});delete g._pls;spl.push(g)}});
+  if(spl.length!==res.segs.length)res.ok.push('同一 SEG 有多個場所，已依場所分成各自一張卡');
+  res.segs=spl;
   res.groups=order.filter(function(c){return c!=='全廠'}).map(function(c){return c+'→'+(segs[c].dept||segs[c].name)});
   return res;
 }
