@@ -1784,6 +1784,7 @@ $('#sgFile').onchange=async function(){
       if(!res||!res.ents.length){msgs.push(files[i].name+'：找不到「彙整表」或沒有化學性數據')}
       else{all=all.concat(res.ents);if(res.co&&cos.indexOf(res.co)<0)cos.push(res.co)}}
     catch(e){msgs.push(files[i].name+'：讀取失敗')}}
+  all=all.filter(function(e){return!/STEL|短時間/i.test(String(e.place||''))});/* 短時間(STEL)採樣不列入新制，不讀入，避免混進長時間數值 */
   if(!all.length){$('#sgRep').innerHTML='<span style="color:#B42318">'+esc(msgs.join('；')||'沒有讀到資料')+'</span>';return}
   var oldD=SG.dates,oldV=SG.vals,dates=[];
   oldD.forEach(function(d){if(d&&dates.indexOf(d)<0)dates.push(d)});
