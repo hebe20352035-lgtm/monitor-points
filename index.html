@@ -1272,7 +1272,8 @@ async function parseDocx(file){
       if(code2==='全廠'){s2=segOf('全廠',place||'全廠區','','')}
       else{s2=segs[code2];if(!s2){s2=segOf(code2,place,'',(String(rw[c9p]||'').match(/\d+/)||[''])[0]);res.notes.push(code2+' 只出現在採樣策略表，不在彙整表中')}
         else{var pp=(String(rw[c9p]||'').match(/\d+/)||[''])[0];if(pp)s2.people=pp;
-          if(place)s2.name=place}}
+          if(place)s2.name=place}
+      if(code2!=='全廠'&&place){s2._pls=s2._pls||[];if(s2._pls.indexOf(place)<0)s2._pls.push(place);s2.name=s2._pls.join('、')}}
       String(rw[c9i]||'').replace(/\n/g,'').split(/[、，]/).forEach(function(part){
         part=part.trim();if(!part)return;
         var mm=part.match(/^(.+?)[\(（]\s*(\d+(?:\.\d+)?)\s*[\)）]$/);
@@ -1769,8 +1770,8 @@ function sgNm(s){return String(s||'').replace(/(乙二醇|丙二醇|二乙二醇
 function sgSameChem(a,b){a=sgNm(a);b=sgNm(b);if(statMatch(a,b))return true;var x=findChem(IDX,a),y=findChem(IDX,b);if(x&&y&&x===y)return true;
   /* 報告只寫簡稱（如「錳」），計畫書寫全名（錳及其無機化合物）：同 CAS 且其中一邊是簡稱別名才算同一個，並由 exact 判斷反紅請人工確認 */
   return!!(x&&y&&x.c&&x.c===y.c&&(normName(a)!==normName(x.z)||normName(b)!==normName(y.z)))}
-function sgNmX(x){var t=String(sgNm(x)).replace(/[\s()（）]/g,'');if(/粉塵/.test(t))return '粉塵:'+(/可呼吸/.test(t)?'R':(/總/.test(t)?'T':t));return t}
-function sgPlaceEx(gname,place){var p=sgBld(place).replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線/g,'').trim();return!!p&&p===String(gname||'').trim()}
+function sgNmX(x){var t=String(sgNm(x)).replace(/[（(]以[^）)]*計[）)]/g,'').replace(/[\s()（）]/g,'');if(/粉塵/.test(t))return '粉塵:'+(/可呼吸/.test(t)?'R':(/總/.test(t)?'T':t));return t}
+function sgPlaceEx(gname,place){var p=sgBld(place).replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線/g,'').trim();return!!p&&String(gname||'').split(/[、,，]/).some(function(n){return n.trim()===p||sgPlN(n)===sgPlN(p)&&!!sgPlN(n)})}
 function sgBld(x){return String(x||'').replace(/^\s*[A-Za-z0-9\-]*棟\s*(\d+\s*[Ff樓])?\s*/,'').replace(/^\s*\d+\s*[Ff樓]\s*/,'')}
 function sgPlN(x){return sgBld(x).replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線/g,'').replace(/\s/g,'').trim()}
 function sgAliasOK(code,place){var p=sgPlN(place);if(!p)return false;return String((SG.alias||{})[String(code).toUpperCase()]||'').split(/[、,，;；\n]+/).some(function(a){return sgPlN(a)&&sgPlN(a)===p})}
