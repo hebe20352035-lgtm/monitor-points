@@ -304,6 +304,7 @@ function compute(cs, S, CH) {
       var name = String(it.name).trim();
       function mkKeep(why) { var c0 = parseFloat(it.cur) || 0; keep.push({ seg: g.code || '', segName: g.name || '', people: parseFloat(g.people) || 0, item: name, cur: c0, n: c0, freq: 6, keep: true, why: why, method: it.method || '' }); }
       if (DIRECT.test(name)) { direct.push(g.code + ' ' + name); return; }
+      if (/短時間/.test(String(it.method || '')) && !/噪音/.test(name)) { mkKeep('STEL 短時間採樣，維持現況'); return; }
       if (PHYS.test(name)) { phys.push(g.code + ' ' + name); mkKeep('物理性，維持現況'); return; }
       var ch = findChem(idx, name);
       var lg = legalOf(ch);
@@ -422,6 +423,7 @@ function checkData(cs, CH) {
       var ch = findChem(idx, nm);
       if (/噪音/.test(nm) && !/區域|個人|劑量/.test(String(it.method || '') + nm)) I.other.push(code + ' 噪音：請選區域或個人（劑量）');
       if (DIRECT.test(nm)) return;
+      if (/短時間/.test(String(it.method || '')) && !/噪音/.test(nm)) { if (it.cur === '' || it.cur === null || it.cur === undefined) I.t9.push(code + ' ' + nm + ' 現況採樣點數（短時間維持現況）'); return; }
       if (PHYS.test(nm) || (ch && (ch.m === '否' || ch.m === '依場所判斷'))) {
         if (it.cur === '' || it.cur === null || it.cur === undefined) I.t9.push(code + ' ' + nm + ' 現況採樣點數（維持現況項目）');
         return;
@@ -502,10 +504,12 @@ function itemInfo(it){
   var c=parseConc(it.conc);var ratio=(!isNaN(c.v)&&!isNaN(pel)&&pel>0)?c.v/pel:null;
   return{ch:ch,unit:unit,pel:pel,ratio:ratio};
 }
+function isShortIt(it){return /短時間/.test(String(it.method||''))&&!/噪音/.test(it.name||'')}
 function itemStatus(it){
   if(!it.name)return'';
   if(DIRECT.test(it.name))return'<span class="badge warn">直讀式，不適用</span>';
   if(PHYS.test(it.name))return'<span class="badge warn">物理性，不計</span>';
+  if(isShortIt(it))return'<span class="badge warn">短時間，維持現況</span>';
   var inf=itemInfo(it);var lg=legalOf(inf.ch);var s='';
   if(lg==='no')return'<span class="badge bad">非法定，不計</span>';
   if(lg==='unknown')s+='<span class="badge bad">查無</span> ';
@@ -515,7 +519,7 @@ function itemStatus(it){
 }
 function rowKind(it){
   if(!it.name)return'';
-  if(DIRECT.test(it.name)||PHYS.test(it.name))return'k-gray';
+  if(DIRECT.test(it.name)||PHYS.test(it.name)||isShortIt(it))return'k-gray';
   var inf=itemInfo(it);var lg=legalOf(inf.ch);
   if(lg==='no'||(inf.ch&&inf.ch.m==='依場所判斷'))return'k-gray';
   if(it.isNew)return lg==='unknown'?'k-red':'k-green';
@@ -530,7 +534,7 @@ function itemRow(g,it,gi,ii){
   return'<tr data-i="'+ii+'" class="'+kd+'">'+
   '<td><input data-f="name" list="chemlist" class="'+(it.flag==='name'?'bad':'')+'" value="'+esc(it.name)+'" placeholder="中文名或 CAS">'+(it.flag==='name'?'<span class="fn">彙整表沒有此項</span>':'')+mtHtml+'</td>'+
   '<td><input data-f="cur" type="number" inputmode="numeric" min="0" class="'+(it.flag==='cur'?'bad':'')+'" value="'+esc(it.cur)+'">'+(it.flag==='cur'?'<span class="fn">採樣策略表沒有</span>':'')+'</td>'+
-  (gray?'<td class="na" colspan="2">'+(DIRECT.test(it.name||'')?'直讀式儀器，不適用（不計採樣點數）':'不需填濃度，維持現況點數')+'</td>':nw?'<td class="na" colspan="2">新增化學品：免填濃度，初始採樣每 6 個月測滿 6 個樣本 <button data-act="oldChem" class="fnb">改填濃度</button></td>':'<td><input data-f="conc" inputmode="decimal" value="'+esc(it.conc)+'" placeholder="填數字">'+(it.sflag?'<span class="fn">統計表寫在 '+esc(it.sflag.from)+'<button data-act="okS">確認無誤</button></span>':'')+'</td>'+
+  (gray?'<td class="na" colspan="2">'+(DIRECT.test(it.name||'')?'直讀式儀器，不適用（不計採樣點數）':(isShortIt(it)?'短時間採樣：不列入新制，免填濃度，維持現況點數':'不需填濃度，維持現況點數'))+'</td>':nw?'<td class="na" colspan="2">新增化學品：免填濃度，初始採樣每 6 個月測滿 6 個樣本 <button data-act="oldChem" class="fnb">改填濃度</button></td>':'<td><input data-f="conc" inputmode="decimal" value="'+esc(it.conc)+'" placeholder="填數字">'+(it.sflag?'<span class="fn">統計表寫在 '+esc(it.sflag.from)+'<button data-act="okS">確認無誤</button></span>':'')+'</td>'+
   '<td><select data-f="src"><option value="x95"'+((it.src||'x95')==='x95'?' selected':'')+'>統計表 X95</option><option value="single"'+(it.src==='single'?' selected':'')+'>單次結果</option></select></td>')+
   '<td class="adv-col"><select data-f="unit"><option value="">自動('+inf.unit+')</option><option value="ppm"'+(it.unit==='ppm'?' selected':'')+'>ppm</option><option value="mg/m³"'+(it.unit==='mg/m³'?' selected':'')+'>mg/m³</option></select></td>'+
   '<td class="adv-col"><input data-f="pel" value="'+esc(it.pel)+'" placeholder="'+esc(ph)+'"></td>'+
