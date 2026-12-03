@@ -1297,7 +1297,7 @@ function parseStatTokens(tk,codes){
       if(thin){
         var rawv=vl.map(function(a){return parseFloat(a.t)}),hv=vl.map(function(a){return a.w<=400?parseFloat(a.t)/2:parseFloat(a.t)});
         var pr=sgPct(rawv,0.95),pv=parseFloat(xr.t);
-        var ph=sgPct(hv,0.95);if(pr>0&&Math.abs(ph-pr)/pr<0.001){}else if(pv&&Math.abs(pr-pv)<=0.0005+0.01*pv){ndN=thin;x95s=sgFmt(ph)}else if(pv&&pr>0){ndN=thin;ndMiss=true;x95s=sgFmt(pv*ph/pr)}}}
+        var ph=sgPct(hv,0.95);if(pr>0&&Math.abs(ph-pr)/pr<0.001){}else{ndN=thin;x95s=sgFmt(ph)}}}
     rows.push({seg:sg.t.toUpperCase(),name:name.trim(),unit:unit,x95:x95s,n:nums.length,ndN:ndN,ndMiss:ndMiss,x95raw:(xr&&/\d/.test(xr.t))?xr.t:''})
   });
   return rows;
@@ -1410,7 +1410,7 @@ async function parseDocx(file){
       hits.forEach(function(i){if(mm&&/粉塵/.test(i.name)&&!/總|可呼吸/.test(i.name))i.name='第'+mm[1]+'種'+mm[2]+'粉塵';if(sfrom)i.sflag={from:sr.seg,to:sg.code};i.conc=sr.x95;i.src='x95';i.unit=/mg/i.test(sr.unit)?'mg/m³':(/ppm/i.test(sr.unit)?'ppm':'');applied++})});
     res.segs.forEach(function(g){g.items.forEach(function(i){if(i.sflag)res.notes.push('統計表寫在 '+i.sflag.from+'「'+i.name+'」，但採樣策略表這項在 '+i.sflag.to+'，已先填入 '+i.sflag.to+'，請確認 SEG 代號')})});
     res.ok.push('歷年統計表：讀到 '+res.stat.length+' 列，填入 '+applied+' 項 X95');
-    var ndr=res.stat.filter(function(x){return x.ndN&&!x.ndMiss});if(ndr.length)res.ok.push('統計表有細體（小於）數值，已除以 2 後重算 X95：'+ndr.map(function(x){return x.seg+' '+x.name+'（'+x.x95raw+'→'+x.x95+'）'}).join('、'));
+    var ndr=res.stat.filter(function(x){return x.ndN&&!x.ndMiss});if(ndr.length)res.ok.push('統計表有細體（小於）數值，只採計表上顯示的數據，已除以 2 後重算 X95：'+ndr.map(function(x){return x.seg+' '+x.name+'（'+x.x95raw+'→'+x.x95+'）'}).join('、'));
     var ndm=res.stat.filter(function(x){return x.ndN&&x.ndMiss});if(ndm.length)res.ok.push('統計表有細體（小於）數值，已除以 2；因表上數字無法完全重現印出的 X95，改以比例換算：'+ndm.map(function(x){return x.seg+' '+x.name+'（'+x.x95raw+'→'+x.x95+'）'}).join('、'));
   }
   var spl=[];res.segs.forEach(function(g){
@@ -1490,7 +1490,8 @@ async function xlsxGrids(buf){
     var xe2=sdoc.getElementsByTagName('cellXfs')[0];if(xe2)Array.prototype.forEach.call(xe2.getElementsByTagName('xf'),function(x){xfBold.push(!!fb[parseInt(x.getAttribute('fontId')||'0')])})}catch(e){}
   var out=[];
   for(var q=0;q<names.length;q++){
-    var xml=await unzipEntry(buf,names[q]);var d=new DOMParser().parseFromString(xml,'application/xml');var g=[],bd=[];
+    var xml=await unzipEntry(buf,names[q]);var d=new DOMParser().parseFromString(xml,'application/xml');var g=[],bd=[],hc={},hdn=0;
+    Array.prototype.forEach.call(d.getElementsByTagName('col'),function(cl){var hv=cl.getAttribute('hidden');if(hv==='1'||hv==='true'){var a1=parseInt(cl.getAttribute('min')),b1=parseInt(cl.getAttribute('max'));for(var k=a1;k<=b1&&k<400;k++)hc[k-1]=true}});
     Array.prototype.forEach.call(d.getElementsByTagName('row'),function(rw){
       if(rw.getAttribute('hidden')==='1'||rw.getAttribute('hidden')==='true')return;
       Array.prototype.forEach.call(rw.getElementsByTagName('c'),function(c){
@@ -1500,9 +1501,10 @@ async function xlsxGrids(buf){
         if(tp==='s'&&v)val=ss[parseInt(v.textContent)]||'';
         else if(tp==='inlineStr')val=(c.getElementsByTagName('t')[0]||{textContent:''}).textContent;
         else if(v)val=v.textContent;
+        if(hc[col]){if(row<4&&/^\d{2,3}[.\/]?\d{2}[.\/]?\d{2}$/.test(String(val).trim()))hdn++;return}/* 隱藏的欄不讀 */
         while(g.length<=row)g.push([]);var r=g[row];while(r.length<=col)r.push('');r[col]=String(val).trim();
         while(bd.length<=row)bd.push([]);bd[row][col]=!!xfBold[parseInt(c.getAttribute('s')||'0')]})});
-    var gg=g.map(function(r){return r||[]});gg.bold=bd;out.push(gg)}
+    var gg=g.map(function(r){return r||[]});gg.bold=bd;gg.hdn=hdn;out.push(gg)}
   return out}
 function csvGrid(txt){return txt.split(/\r?\n/).filter(function(l){return l.trim()}).map(function(l){return l.indexOf('\t')>=0?l.split('\t'):l.split(/[,，]/)}).map(function(r){return r.map(function(c){return c.trim()})})}
 function gridToStat(g){
@@ -1520,8 +1522,8 @@ function gridToStat(g){
       var nm=String(row[cn]||'').trim();if(!nm||!lastSeg)continue;
       var v=String(row[cv]||'').replace(/[<＜\s]/g,'');if(!/^\d*\.?\d+(e[-+]?\d+)?$/i.test(v))continue;v=String(parseFloat(parseFloat(v).toPrecision(6)));
       var v0=v,ndN=0;
-      if(conv){var raw=[],hv=[];dcols.forEach(function(ci){var t=String(row[ci]==null?'':row[ci]).trim();var isLt=/^[<＜]/.test(t);t=t.replace(/[<＜]/g,'');if(!/^\d*\.?\d+$/.test(t))return;var n=parseFloat(t),thin=isLt||!(g.bold[r]&&g.bold[r][ci]);raw.push(n);hv.push(thin?n/2:n);if(thin)ndN++});
-        if(ndN&&raw.length){var ph=sgPct(hv,0.95),pr=sgPct(raw,0.95);if(pr>0&&Math.abs(ph-pr)/pr>=0.001)v=String(parseFloat(ph.toPrecision(6)));else ndN=0}}
+      if(conv||(g.hdn&&dcols.length>=2)){var raw=[],hv=[];dcols.forEach(function(ci){var t=String(row[ci]==null?'':row[ci]).trim();var isLt=/^[<＜]/.test(t);t=t.replace(/[<＜]/g,'');if(!/^\d*\.?\d+$/.test(t))return;var n=parseFloat(t),thin=isLt||(g.bold&&!(g.bold[r]&&g.bold[r][ci]));raw.push(n);hv.push(thin?n/2:n);if(thin)ndN++});
+        if(raw.length&&(ndN||g.hdn)){var ph=sgPct(hv,0.95),pr=sgPct(raw,0.95);var pv0=parseFloat(v);if(ph>0&&Math.abs(ph-pv0)/Math.max(pv0,1e-12)>=0.001){v=String(parseFloat(ph.toPrecision(6)));ndN=ndN||-1}else ndN=0}}
       out.push({seg:lastSeg,name:nm,unit:cu>=0?String(row[cu]||'').trim():'',x95:v,x95raw:v0,ndN:ndN})}
     if(out.length)break}
   return out}
@@ -1562,7 +1564,7 @@ $('#statFile').onchange=async function(e){
   if(!rows.length){h+='<div class="note" style="color:#C0392B">'+(msg||'找不到統計表。表頭需要有「SEG」「化學品」「第95百分位（或濃度）」三欄。')+'</div>'}
   else{var r2=applyStatTable(rows);renderSegs();save();update(true);
     h+='<div>讀到 '+rows.length+' 列，填入 '+r2.ok+' 項</div>';
-    var ndr=rows.filter(function(x){return x.ndN});if(ndr.length)h+='<div class="hint" style="margin-top:4px">表中非粗體（小於）的數值已除以 2 後重算第 95 百分位（印出值→帶入值）：'+esc(ndr.map(function(x){return x.seg+' '+x.name+'（'+parseFloat(parseFloat(x.x95raw).toPrecision(5))+'→'+x.x95+'）'}).join('、'))+'</div>';
+    var ndr=rows.filter(function(x){return x.ndN});if(ndr.length)h+='<div class="hint" style="margin-top:4px">只採計表上顯示的欄位（隱藏的欄不看），非粗體（小於）數值已除以 2，並重算第 95 百分位（印出值→帶入值）：'+esc(ndr.map(function(x){return x.seg+' '+x.name+'（'+parseFloat(parseFloat(x.x95raw).toPrecision(5))+'→'+x.x95+'）'}).join('、'))+'</div>';
     if(r2.notes.length)h+='<div class="note" style="color:#C0392B"><ul style="margin:4px 0 0 18px;padding:0">'+r2.notes.map(function(s){return'<li>'+esc(s)+'</li>'}).join('')+'</ul></div>'}
   $('#impReport').innerHTML=h+'</div>';$('#repClose').onclick=function(){$('#impReport').innerHTML=''}};
 
