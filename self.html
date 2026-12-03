@@ -1294,6 +1294,7 @@ function parseStatTokens(tk,codes){
   var segs=tk.filter(function(a){return /^SEG[-_－]?\d+$/i.test(a.t)||(codes&&codes.indexOf(a.t.toUpperCase())>=0)});
   if(!segs.length||dates.length<2)return null;
   var minDX=Math.min.apply(null,dates.map(function(a){return a.x}));if(!isFinite(minDX))minDX=null;
+  var colW=0;(function(){var xs=[];dates.forEach(function(a){if(xs.indexOf(a.x)<0)xs.push(a.x)});xs.sort(function(p,q){return p-q});var df=[];for(var i=1;i<xs.length;i++)if(xs[i]-xs[i-1]>0)df.push(xs[i]-xs[i-1]);df.sort(function(p,q){return p-q});colW=df.length?df[Math.floor(df.length/2)]:0})();
   var minX=Math.min.apply(null,segs.map(function(a){return a.x}));
   segs=segs.filter(function(a){return a.x<=minX+80}).sort(function(a,b){return a.y-b.y});
   var cand=[];for(var i=1;i<segs.length;i++)cand.push((segs[i].y-segs[i-1].y)/2);
@@ -1308,8 +1309,8 @@ function parseStatTokens(tk,codes){
     var lvl=rt.filter(function(a){return /級$/.test(a.t)}).pop();
     var xr=null;for(var j=rt.length-1;j>=0;j--){if(lvl&&rt[j]===lvl)continue;if(/^[<＜]?[\d.]+$/.test(rt[j].t)||rt[j].t==='-'||rt[j].t==='—'){xr=rt[j];break}}
     var x95s=(xr&&/\d/.test(xr.t))?xr.t:'',ndN=0,ndMiss=false;
-    if(x95s&&xr&&minDX!==null){
-      var vl=rt.filter(function(a){return/^[\d.]+$/.test(a.t)&&a.x>=minDX-200&&a.x<xr.x-300&&a.w!==undefined});
+    if(x95s&&xr&&minDX!==null&&colW>0){
+      var vl=rt.filter(function(a){return/^[\d.]+$/.test(a.t)&&a.x>=minDX-colW*0.4&&a.x<xr.x-colW*0.6&&a.w!==undefined});
       var thin=vl.filter(function(a){return a.w<=400}).length;
       if(thin){
         var rawv=vl.map(function(a){return parseFloat(a.t)}),hv=vl.map(function(a){return a.w<=400?parseFloat(a.t)/2:parseFloat(a.t)});
@@ -1501,9 +1502,13 @@ async function xlsxGrids(buf){
   try{var sx=await unzipEntry(buf,'xl/sharedStrings.xml');var sd=new DOMParser().parseFromString(sx,'application/xml');
     Array.prototype.forEach.call(sd.getElementsByTagName('si'),function(si){var s='';Array.prototype.forEach.call(si.getElementsByTagName('t'),function(x){s+=x.textContent});ss.push(s)})}catch(e){}
   var names=(await unzipList(buf)).filter(function(n){return /^xl\/worksheets\/sheet\d+\.xml$/.test(n)}).sort();
+  var xfBold=[];
+  try{var stx=await unzipEntry(buf,'xl/styles.xml');var sdoc=new DOMParser().parseFromString(stx,'application/xml');
+    var fb=[];var fe=sdoc.getElementsByTagName('fonts')[0];if(fe)Array.prototype.forEach.call(fe.getElementsByTagName('font'),function(f){var bb=f.getElementsByTagName('b')[0];fb.push(!!bb&&bb.getAttribute('val')!=='0'&&bb.getAttribute('val')!=='false')});
+    var xe2=sdoc.getElementsByTagName('cellXfs')[0];if(xe2)Array.prototype.forEach.call(xe2.getElementsByTagName('xf'),function(x){xfBold.push(!!fb[parseInt(x.getAttribute('fontId')||'0')])})}catch(e){}
   var out=[];
   for(var q=0;q<names.length;q++){
-    var xml=await unzipEntry(buf,names[q]);var d=new DOMParser().parseFromString(xml,'application/xml');var g=[];
+    var xml=await unzipEntry(buf,names[q]);var d=new DOMParser().parseFromString(xml,'application/xml');var g=[],bd=[];
     Array.prototype.forEach.call(d.getElementsByTagName('row'),function(rw){
       if(rw.getAttribute('hidden')==='1'||rw.getAttribute('hidden')==='true')return;
       Array.prototype.forEach.call(rw.getElementsByTagName('c'),function(c){
@@ -1513,8 +1518,9 @@ async function xlsxGrids(buf){
         if(tp==='s'&&v)val=ss[parseInt(v.textContent)]||'';
         else if(tp==='inlineStr')val=(c.getElementsByTagName('t')[0]||{textContent:''}).textContent;
         else if(v)val=v.textContent;
-        while(g.length<=row)g.push([]);var r=g[row];while(r.length<=col)r.push('');r[col]=String(val).trim()})});
-    out.push(g.map(function(r){return r||[]}))}
+        while(g.length<=row)g.push([]);var r=g[row];while(r.length<=col)r.push('');r[col]=String(val).trim();
+        while(bd.length<=row)bd.push([]);bd[row][col]=!!xfBold[parseInt(c.getAttribute('s')||'0')]})});
+    var gg=g.map(function(r){return r||[]});gg.bold=bd;out.push(gg)}
   return out}
 function csvGrid(txt){return txt.split(/\r?\n/).filter(function(l){return l.trim()}).map(function(l){return l.indexOf('\t')>=0?l.split('\t'):l.split(/[,，]/)}).map(function(r){return r.map(function(c){return c.trim()})})}
 function gridToStat(g){
@@ -1525,11 +1531,16 @@ function gridToStat(g){
     if(cv<0)cv=findCol(hd,[/濃度/]);
     if(cs<0||cn<0||cv<0)continue;
     var lastSeg='';
+    var dcols=[],dbest=0;for(var hh=h;hh<Math.min(h+4,g.length);hh++){var dc=[];(g[hh]||[]).forEach(function(x,ci){if(/^\d{2,3}[.\/]?\d{2}[.\/]?\d{2}$/.test(String(x).trim()))dc.push(ci)});if(dc.length>dbest){dbest=dc.length;dcols=dc}}
+    var conv=false;if(g.bold&&dcols.length>=2){for(var r0=h+1;r0<g.length&&!conv;r0++){dcols.forEach(function(ci){if(g.bold[r0]&&g.bold[r0][ci]&&/^\d*\.?\d+$/.test(String((g[r0]||[])[ci]||'').trim()))conv=true})}}
     for(var r=h+1;r<g.length;r++){
       var row=g[r];var sm=segCodeOf(row[cs]);if(sm)lastSeg=sm;else if(normT(row[cs]))continue;
       var nm=String(row[cn]||'').trim();if(!nm||!lastSeg)continue;
       var v=String(row[cv]||'').replace(/[<＜\s]/g,'');if(!/^\d*\.?\d+(e[-+]?\d+)?$/i.test(v))continue;v=String(parseFloat(parseFloat(v).toPrecision(6)));
-      out.push({seg:lastSeg,name:nm,unit:cu>=0?String(row[cu]||'').trim():'',x95:v})}
+      var v0=v,ndN=0;
+      if(conv){var raw=[],hv=[];dcols.forEach(function(ci){var t=String(row[ci]==null?'':row[ci]).trim();var isLt=/^[<＜]/.test(t);t=t.replace(/[<＜]/g,'');if(!/^\d*\.?\d+$/.test(t))return;var n=parseFloat(t),thin=isLt||!(g.bold[r]&&g.bold[r][ci]);raw.push(n);hv.push(thin?n/2:n);if(thin)ndN++});
+        if(ndN&&raw.length){var ph=sgPct(hv,0.95),pr=sgPct(raw,0.95);if(pr>0&&Math.abs(ph-pr)/pr>=0.001)v=String(parseFloat(ph.toPrecision(6)));else ndN=0}}
+      out.push({seg:lastSeg,name:nm,unit:cu>=0?String(row[cu]||'').trim():'',x95:v,x95raw:v0,ndN:ndN})}
     if(out.length)break}
   return out}
 function applyStatTable(rows){
@@ -1543,12 +1554,16 @@ function applyStatTable(rows){
       if(a2.length===1){hits=a2[0].h;alt=a2[0].g.code}
       else{return}}
     hits.forEach(function(i){
+      if(i._sx!==undefined&&parseFloat(sr.x95)<=i._sx){rep.ok++;return}
+      i._sx=parseFloat(sr.x95);
       i.conc=sr.x95;i.src='x95';
       if(/mg/i.test(sr.unit))i.unit='mg/m³';else if(/ppm/i.test(sr.unit))i.unit='ppm';
       if(alt)i.sflag={from:sr.seg,to:alt};else if(i.sflag)delete i.sflag;
       if(i.flag==='name')delete i.flag;
       rep.ok++;
-      if(alt)rep.notes.push('統計表寫在 '+sr.seg+'「'+sr.name+'」，系統這項在 '+alt+'，已先填入，請確認')})});
+      if(alt)rep.notes.push('統計表寫在 '+sr.seg+'「'+sr.name+'」，系統這項在 '+alt+'，已先填入，請確認')});
+  });
+  state.segs.forEach(function(g){(g.items||[]).forEach(function(i){delete i._sx})});
   return rep}
 $('#openStat').onclick=function(){$('#statFile').click()};
 $('#statFile').onchange=async function(e){
@@ -1565,6 +1580,7 @@ $('#statFile').onchange=async function(e){
   if(!rows.length){h+='<div class="note" style="color:#C0392B">'+(msg||'找不到統計表。表頭需要有「SEG」「化學品」「第95百分位（或濃度）」三欄。')+'</div>'}
   else{var r2=applyStatTable(rows);renderSegs();save();update(true);
     h+='<div>讀到 '+rows.length+' 列，填入 '+r2.ok+' 項</div>';
+    var ndr=rows.filter(function(x){return x.ndN});if(ndr.length)h+='<div class="hint" style="margin-top:4px">表中非粗體（小於）的數值已除以 2 後重算第 95 百分位（印出值→帶入值）：'+esc(ndr.map(function(x){return x.seg+' '+x.name+'（'+parseFloat(parseFloat(x.x95raw).toPrecision(5))+'→'+x.x95+'）'}).join('、'))+'</div>';
     if(r2.notes.length)h+='<div class="note" style="color:#C0392B"><ul style="margin:4px 0 0 18px;padding:0">'+r2.notes.map(function(s){return'<li>'+esc(s)+'</li>'}).join('')+'</ul></div>'}
   $('#impReport').innerHTML=h+'</div>';$('#repClose').onclick=function(){$('#impReport').innerHTML=''}};
 
@@ -1822,11 +1838,11 @@ function sgCalc(r){
   var vs=[];SG.dates.forEach(function(d,j){var p=sgParse(r.d.v[j],r.d.nd[j]);if(p)vs.push(p)});
   var o={n:vs.length,pel:r.inf.pel};
   if(!vs.length){o.method='待填';return o}
-  var nums=vs.map(function(p){return p.nd?p.n/2:p.n}),ndc=vs.filter(function(p){return p.nd}).length;
+  var nums=vs.map(function(p){return p.n}),ndc=vs.filter(function(p){return p.nd}).length;
   var md=r.d.mode||'';if(md!=='p95'&&md!=='max')md=vs.length>=6?'p95':'max';
   o.mode=md;
   if(md==='p95'){o.x=sgPct(nums,0.95);o.method='第95百分位'}else{o.x=Math.max.apply(null,nums);o.method='取最高值（'+vs.length+'次）'}
-  if(ndc)o.method+='；含 '+ndc+' 筆小於值，已除以 2'
+  if(ndc)o.method+='；含 '+ndc+' 筆小於值（已除以 2 帶入）'
   o.lv=isNaN(o.pel)?'待確認':(o.x>=o.pel?'第三級':(o.x>=o.pel*0.5?'第二級':'第一級'));
   return o}
 function sgRender(){
@@ -1847,9 +1863,9 @@ $('#sgModal').addEventListener('change',function(e){var t=e.target;
   if(t.dataset.smk){var dm=SG.vals[t.dataset.smk];if(dm){dm.mode=t.value;sgSave();setTimeout(sgRender,0)}return}
   if(t.dataset.sal!=null){if(!SG.alias)SG.alias={};var av=t.value.trim();if(av)SG.alias[t.dataset.sal]=av;else delete SG.alias[t.dataset.sal];sgSave();setTimeout(sgRender,0);return}
   if(t.dataset.sd!=null){SG.dates[+t.dataset.sd]=t.value.trim();sgSave();return}
-  if(t.dataset.sk){var d=SG.vals[t.dataset.sk],j=+t.dataset.sc,raw=t.value.trim();if(/[<＜]/.test(raw))d.nd[j]=true;d.v[j]=raw.replace(/[<＜]/g,'');if(d.un)d.un[j]=false;sgSave();setTimeout(sgRender,0)}});
+  if(t.dataset.sk){var d=SG.vals[t.dataset.sk],j=+t.dataset.sc,raw=t.value.trim();var hasLt=/[<＜]/.test(raw);if(hasLt)d.nd[j]=true;d.v[j]=raw.replace(/[<＜]/g,'');if(hasLt){var nn=parseFloat(d.v[j]);if(!isNaN(nn))d.v[j]=sgFmt(nn/2)}if(d.un)d.un[j]=false;sgSave();setTimeout(sgRender,0)}});
 $('#sgModal').addEventListener('click',function(e){var t=e.target;
-  if(t.dataset.slt){var q=t.dataset.slt.split('|'),j=+q.pop(),k=q.join('|');var d=SG.vals[k];d.nd[j]=!d.nd[j];sgSave();sgRender()}
+  if(t.dataset.slt){var q=t.dataset.slt.split('|'),j=+q.pop(),k=q.join('|');var d=SG.vals[k];d.nd[j]=!d.nd[j];var tn=parseFloat(d.v[j]);if(!isNaN(tn))d.v[j]=sgFmt(d.nd[j]?tn/2:tn*2);sgSave();sgRender()}
   if(t.dataset.sok){var q2=t.dataset.sok.split('|'),j2=+q2.pop(),k2=q2.join('|');var d2=SG.vals[k2];if(d2&&d2.un)d2.un[j2]=false;sgSave();sgRender()}
   if(t.dataset.sokall){Object.keys(SG.vals).forEach(function(k){var o=SG.vals[k];if(o.un)o.un=o.un.map(function(){return false})});sgSave();sgRender();var rp=$('#sgRep');if(rp)rp.innerHTML=rp.innerHTML.replace(/<span style="color:#B42318">紅底的.*?<\/span>\s*(<button[^>]*sokall[^>]*>.*?<\/button>)?<br>/,'<span style="color:#1b7a46">紅底已全部標為確認無誤。</span><br>')}});
 $('#sgAddR').onclick=function(){if(SG.dates.length>=30){alert('最多 30 次');return}SG.dates.push('');Object.keys(SG.vals).forEach(function(k){SG.vals[k].v.push('');SG.vals[k].nd.push(false)});sgSave();sgRender()};
@@ -1930,6 +1946,7 @@ $('#sgFile').onchange=async function(){
   var rows=sgRows(),used=[],matchedCnt=0;
   all.forEach(function(e,ei){
     var j=dates.indexOf(e.date);if(j<0)return;
+    var en=e.nd?e.n/2:e.n;/* 小於(<)的監測值一律除以 2 再帶入 */
     var cand=rows.filter(function(r){return sgSameChem(r.it.name,e.name)});
     if(!cand.length)return;
     var pm=cand.filter(function(r){return sgAliasOK(r.g.code,e.place)||sgPlaceEx(r.g.name,e.place)}),viaName=pm.length>0;
@@ -1939,8 +1956,8 @@ $('#sgFile').onchange=async function(){
     pm.forEach(function(r){
       if(!r.d.un)r.d.un=[];
       var _x=findChem(IDX,sgNm(r.it.name)),_y=findChem(IDX,sgNm(e.name)),exact=(sgNmX(r.it.name)===sgNmX(e.name)||!!(_x&&_y&&_x===_y&&!/粉塵/.test(e.name)))&&(viaName||pm.length===1);
-      var old=sgParse(r.d.v[j],r.d.nd[j]),clash=!!(old&&old.n!==e.n);
-      if(!old||e.n>old.n||(e.n===old.n&&old.nd&&!e.nd)){r.d.v[j]=String(e.n);r.d.nd[j]=e.nd}
+      var old=sgParse(r.d.v[j],r.d.nd[j]),clash=!!(old&&old.n!==en);
+      if(!old||en>old.n||(en===old.n&&old.nd&&!e.nd)){r.d.v[j]=sgFmt(en);r.d.nd[j]=e.nd}
       if(!exact||(clash&&!viaName))r.d.un[j]=true;else if(viaName)r.d.un[j]=false;
       if(used.indexOf(ei)<0){used.push(ei);matchedCnt++}})});
   var inPlan={};rows.forEach(function(r){inPlan[r.it.name]=1});
@@ -1969,7 +1986,7 @@ $('#sgExp').onclick=function(){
   [[cX,'第95百分位1'],[cL,'暴露等級2']].forEach(function(a){put(0,a[0],a[1],1);put(1,a[0],'',1);merges.push(sgColL(a[0])+'1:'+sgColL(a[0])+'2')});
   rows.forEach(function(r,i){var c=sgCalc(r),rr=2+i;
     put(rr,0,r.g.code,2);put(rr,1,r.it.name,2);put(rr,2,isNaN(r.inf.pel)?'—':r.inf.pel,2);put(rr,3,r.inf.unit==='mg/m³'?'mg/m3':r.inf.unit,2);
-    for(var j=0;j<nd;j++){var p=j<SG.dates.length?sgParse(r.d.v[j],r.d.nd[j]):null;put(rr,4+j,p?(p.nd?parseFloat(Number(p.n/2).toPrecision(6)):p.n):'',p?(p.nd?4:3):2)}
+    for(var j=0;j<nd;j++){var p=j<SG.dates.length?sgParse(r.d.v[j],r.d.nd[j]):null;put(rr,4+j,p?p.n:'',p?(p.nd?4:3):2)}
     var rg='E'+(rr+1)+':'+sgColL(3+nd)+(rr+1),xc=sgColL(cX)+(rr+1);
     put(rr,cX,parseFloat(Number(c.x).toPrecision(6)),2,c.mode==='max'?'IFERROR(MAX('+rg+'),0)':'IFERROR(_xlfn.PERCENTILE.INC('+rg+',0.95),0)');
     put(rr,cL,c.lv||'',2,'IFERROR(IF('+xc+'>=C'+(rr+1)+',"第三級",IF('+xc+'>=C'+(rr+1)+'*0.5,"第二級","第一級")),"")')});
