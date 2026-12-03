@@ -1882,13 +1882,13 @@ function sgSameChem(a,b){a=sgNm(a);b=sgNm(b);if(statMatch(a,b))return true;var x
   /* 報告只寫簡稱（如「錳」），計畫書寫全名（錳及其無機化合物）：同 CAS 且其中一邊是簡稱別名才算同一個，並由 exact 判斷反紅請人工確認 */
   return!!(x&&y&&x.c&&x.c===y.c&&(normName(a)!==normName(x.z)||normName(b)!==normName(y.z)))}
 function sgNmX(x){var t=String(sgNm(x)).replace(/[（(]以[^）)]*計[）)]/g,'').replace(/[\s()（）]/g,'');if(/粉塵/.test(t))return '粉塵:'+(/可呼吸/.test(t)?'R':(/總/.test(t)?'T':t));return t}
-function sgPlaceEx(gname,place){var p=sgBld(place).replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線/g,'').trim();return!!p&&String(gname||'').split(/[、,，]/).some(function(n){return sgFlOK(n,place)&&(n.trim()===p||sgPlN(n)===sgPlN(p)&&!!sgPlN(n))})}
+function sgPlaceEx(gname,place){var p=sgBld(place).replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線|[一二三四五六七八九十]+線/g,'').trim();return!!p&&String(gname||'').split(/[、,，]/).some(function(n){return sgFlOK(n,place)&&(n.trim()===p||sgPlN(n)===sgPlN(p)&&!!sgPlN(n))})}
 function sgFl(x){var m=String(x||'').match(/(?:^|[^0-9A-Za-z])(\d+)\s*[Ff樓]/)||String(x||'').match(/^\s*[A-Za-z0-9\-]*棟\s*(\d+)\s*[Ff樓]/);return m?m[1]:''}
 function sgFlOK(n,place){var a=sgFl(n),b=sgFl(place);return!a||!b||a===b}
 function sgBld(x){return String(x||'').replace(/^\s*[A-Za-z0-9\-]*棟\s*(\d+\s*[Ff樓])?\s*/,'').replace(/^\s*\d+\s*[Ff樓]\s*/,'')}
-function sgPlN(x){return sgBld(x).replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線/g,'').replace(/\s/g,'').trim()}
+function sgPlN(x){return sgBld(x).replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線|[一二三四五六七八九十]+線/g,'').replace(/\s/g,'').trim()}
 function sgAliasOK(code,place){var p=sgPlN(place);if(!p)return false;return String((SG.alias||{})[String(code).toUpperCase()]||'').split(/[、,，;；\n]+/).some(function(a){return sgPlN(a)&&sgPlN(a)===p})}
-function sgPlaceOK(gname,place){var p=sgBld(place).replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線/g,'').trim(),g=String(gname||'').trim();return!!(p&&g&&String(gname||'').split(/[、,，]/).some(function(n){return sgFlOK(n,place)})&&(g.indexOf(p)>=0||p.indexOf(g)>=0))}
+function sgPlaceOK(gname,place){var p=sgBld(place).replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線|[一二三四五六七八九十]+線/g,'').trim(),g=String(gname||'').trim();return!!(p&&g&&String(gname||'').split(/[、,，]/).some(function(n){return sgFlOK(n,place)})&&(g.indexOf(p)>=0||p.indexOf(g)>=0))}
 $('#sgImp').onclick=function(){$('#sgFile').click()};
 $('#sgFile').onchange=async function(){
   var files=Array.prototype.slice.call(this.files||[]);this.value='';if(!files.length)return;
