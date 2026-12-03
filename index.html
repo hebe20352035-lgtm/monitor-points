@@ -1701,16 +1701,15 @@ function renderFarms(){
   var opened={};document.querySelectorAll('#farmList details[open]').forEach(function(d){opened[d.dataset.id]=1});
   if(q)a=a.filter(function(f){return f.name.indexOf(q)>=0});
   var zc={},nUp=0;a.forEach(function(f){var z=zyOf(f.name);zc[z]=(zc[z]||0)+1;if(farmUp(f))nUp++});
-  var zs=Object.keys(zc).sort(function(x,y){return zyIdx(x)-zyIdx(y)});
-  if(zyF&&!zc[zyF])zyF='';
+  var zs=ZY.map(function(z){return z[0]});if(zc['其他'])zs.push('其他');
   $('#farmChips').innerHTML='<button class="btn sm'+(!zyF&&!onlyUp?' pri':'')+'" data-zy="">全部（'+a.length+'）</button>'+
     '<button class="btn sm'+(onlyUp?' pri':'')+'" data-up="1" title="每輪測點增加 3 點以上">點數明顯增加（'+nUp+'）</button>'+
-    zs.map(function(z){return'<button class="btn sm'+(zyF===z?' pri':'')+'" data-zy="'+z+'">'+z+'（'+zc[z]+'）</button>'}).join('')+
+    zs.map(function(z){return'<button class="btn sm'+(zyF===z?' pri':'')+'" data-zy="'+z+'"'+(zc[z]||zyF===z?'':' style="opacity:.55"')+'>'+z+'（'+(zc[z]||0)+'）</button>'}).join('')+
     '<button class="btn sm" data-sort="1" style="margin-left:auto">'+(byTime?'改按注音分組':'改按更新時間排')+'</button>';
   if(onlyUp)a=a.filter(farmUp);if(zyF)a=a.filter(function(f){return zyOf(f.name)===zyF});
   if(!byTime)a.sort(function(x,y){return zyIdx(zyOf(x.name))-zyIdx(zyOf(y.name))||(y.star?1:0)-(x.star?1:0)||String(x.name).localeCompare(String(y.name),'zh-Hant-TW-u-co-zhuyin')});
   var el=$('#farmList');
-  if(!a.length){el.innerHTML='<div class="card hint">'+(q?'找不到符合的廠':'還沒有資料。到「規劃」匯入計畫書後，會自動存到這裡。')+'</div>';return}
+  if(!a.length){el.innerHTML='<div class="card hint">'+(q?'找不到符合的廠':zyF?'這個分類目前沒有廠':onlyUp?'目前沒有點數明顯增加的廠':'還沒有資料。到「規劃」匯入計畫書後，會自動存到這裡。')+'</div>';return}
   var rowH=function(f){
     var sm=f.sum||{},up=farmUp(f);
     return'<details class="fold farm'+(f.star?' starred':'')+'" data-id="'+f.id+'"'+(opened[f.id]?' open':'')+'><summary><button class="btn sm farmstar'+(f.star?' on':'')+'" data-star="'+f.id+'" title="標星號（例：已寄信等客戶回覆）">'+(f.star?'★':'☆')+'</button> <input type="checkbox" data-sel="'+f.id+'"'+(selF[f.id]?' checked':'')+' title="勾選後只匯出勾選的廠"> <b>'+esc(f.name)+'</b> <span class="badge">'+esc(f.status)+'</span> '+(up?'<span class="badge" style="background:#e3eefb;color:#1d4f8f">點數增加 +'+up+'</span> ':'')+
