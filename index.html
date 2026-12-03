@@ -213,8 +213,8 @@ tr.segsep td{background:#F3F6F4;font-weight:600;font-size:13px;color:var(--ink2)
 <div class="modal" id="declModal"><div class="box">
   <h2 style="margin:0 0 4px;font-size:16px">客戶自寫計畫書（我們沒有 Word 檔）</h2>
   <div class="hint" style="margin-bottom:8px;color:#B42318">只有客戶自己寫計畫書、我們手上沒有計畫書時才用。有 Word 計畫書請用「匯入計畫書」。</div>
-  <div class="hint"><b>① 選人數 Excel</b>（客戶給的 SEG 作業人數表；場所名稱以 Excel 為主）</div>
-  <div class="row" style="margin:4px 0 8px"><button class="btn sm" id="declPpl">選人數 Excel</button><input type="file" id="declPplFile" accept=".xlsx,.csv" hidden><span class="hint" id="declPplInfo"></span></div>
+  <div class="hint"><b>① 匯入SEG人數</b>（客戶給的 SEG 作業人數表；場所名稱以 Excel 為主）</div>
+  <div class="row" style="margin:4px 0 8px"><button class="btn sm" id="declPpl">匯入SEG人數</button><input type="file" id="declPplFile" accept=".xlsx,.csv" hidden><span class="hint" id="declPplInfo"></span></div>
   <div class="hint"><b>② 貼申報系統表</b>（滑鼠選取「物理性/化性直讀」和「化學性因子」兩張表，Ctrl+C，貼在下面）</div>
   <textarea id="declText" placeholder="SEG代號	作業區域	作業描述	化學物質	危害因子	個人/區域監測	採樣點數"></textarea>
   <div class="row" style="margin-top:8px"><button class="btn pri" id="declGo">③ 匯入</button><button class="btn del" id="declClose">取消</button></div>
@@ -1090,7 +1090,7 @@ function declImport(replace){
   renderSegs();save();update(true);
   $('#declRep').innerHTML='已匯入 '+r.segs.length+' 張 SEG 卡、'+r.cnt+' 筆項目。'+(np?'人數已補 '+np+' 張。':'')+
     (ms.length?'<br>'+esc(ms.join('、'))+' 有多個作業區域，已分成各自一張卡。':'')+
-    (miss.length&&!DECL_PPL?'<br><span style="color:#B5651D">人數尚未填：請選人數 Excel（選完會自動補上現有卡片）。</span>':(miss.length?'<br><span style="color:#B42318">Excel 對不到人數：'+esc(miss.join('、'))+'，請手填。</span>':''))+
+    (miss.length&&!DECL_PPL?'<br><span style="color:#B5651D">人數尚未填：請匯入SEG人數（選完會自動補上現有卡片）。</span>':(miss.length?'<br><span style="color:#B42318">Excel 對不到人數：'+esc(miss.join('、'))+'，請手填。</span>':''))+
     (bad.length?'<br><span style="color:#B42318">系統查無這些化學品，請確認品名：'+esc(bad.join('、'))+'</span>':'')+
     '<br>濃度要再匯入統計表或用統計表產生器。'}
 $('#declGo').onclick=function(){declImport(false)};
