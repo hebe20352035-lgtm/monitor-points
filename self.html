@@ -1314,7 +1314,7 @@ function parseStatTokens(tk,codes){
       if(thin){
         var rawv=vl.map(function(a){return parseFloat(a.t)}),hv=vl.map(function(a){return a.w<=400?parseFloat(a.t)/2:parseFloat(a.t)});
         var pr=sgPct(rawv,0.95),pv=parseFloat(xr.t);
-        var ph=sgPct(hv,0.95);if(pv&&Math.abs(pr-pv)<=0.0005+0.01*pv){if(Math.abs(ph-pr)/pr>=0.001){ndN=thin;x95s=sgFmt(ph)}}else ndMiss=true}}
+        var ph=sgPct(hv,0.95);if(pr>0&&Math.abs(ph-pr)/pr<0.001){}else if(pv&&Math.abs(pr-pv)<=0.0005+0.01*pv){ndN=thin;x95s=sgFmt(ph)}else if(pv&&pr>0){ndN=thin;ndMiss=true;x95s=sgFmt(pv*ph/pr)}}}
     rows.push({seg:sg.t.toUpperCase(),name:name.trim(),unit:unit,x95:x95s,n:nums.length,ndN:ndN,ndMiss:ndMiss,x95raw:(xr&&/\d/.test(xr.t))?xr.t:''})
   });
   return rows;
@@ -1427,8 +1427,8 @@ async function parseDocx(file){
       hits.forEach(function(i){if(mm&&/粉塵/.test(i.name)&&!/總|可呼吸/.test(i.name))i.name='第'+mm[1]+'種'+mm[2]+'粉塵';if(sfrom)i.sflag={from:sr.seg,to:sg.code};i.conc=sr.x95;i.src='x95';i.unit=/mg/i.test(sr.unit)?'mg/m³':(/ppm/i.test(sr.unit)?'ppm':'');applied++})});
     res.segs.forEach(function(g){g.items.forEach(function(i){if(i.sflag)res.notes.push('統計表寫在 '+i.sflag.from+'「'+i.name+'」，但採樣策略表這項在 '+i.sflag.to+'，已先填入 '+i.sflag.to+'，請確認 SEG 代號')})});
     res.ok.push('歷年統計表：讀到 '+res.stat.length+' 列，填入 '+applied+' 項 X95');
-    var ndr=res.stat.filter(function(x){return x.ndN});if(ndr.length)res.ok.push('統計表有細體（小於）數值，已除以 2 後重算 X95：'+ndr.map(function(x){return x.seg+' '+x.name+'（'+x.x95raw+'→'+x.x95+'）'}).join('、'));
-    res.stat.filter(function(x){return x.ndMiss}).forEach(function(x){res.notes.push('統計表 '+x.seg+' '+x.name+'：有細體（小於）數值，但無法自動重算 X95，維持原值 '+x.x95raw+'，請人工確認')});
+    var ndr=res.stat.filter(function(x){return x.ndN&&!x.ndMiss});if(ndr.length)res.ok.push('統計表有細體（小於）數值，已除以 2 後重算 X95：'+ndr.map(function(x){return x.seg+' '+x.name+'（'+x.x95raw+'→'+x.x95+'）'}).join('、'));
+    var ndm=res.stat.filter(function(x){return x.ndN&&x.ndMiss});if(ndm.length)res.ok.push('統計表有細體（小於）數值，已除以 2；因表上數字無法完全重現印出的 X95，改以比例換算：'+ndm.map(function(x){return x.seg+' '+x.name+'（'+x.x95raw+'→'+x.x95+'）'}).join('、'));
   }
   var spl=[];res.segs.forEach(function(g){
     if(g._pls&&g._pls.length>1){g._pls.forEach(function(pl){
