@@ -1028,7 +1028,7 @@ function declRowOf(code,area){
   return hit.length===1?hit[0]:null}
 function declPplOf(code,area){var r=declRowOf(code,area);return r?String(r.n):''}
 function declFillPpl(){var n=0;state.segs.forEach(function(g){var r=declRowOf(g.code,g.name);if(!r)return;
-  if(g.decl&&r.area){g.name=r.area;delete g.decl}
+  if(r.area&&g.name!==r.area){g.name=r.area;n++}delete g.decl;
   if(String(g.people||'').trim()===''){g.people=String(r.n);n++}});return n}
 function declParse(text){
   var mode='',segs={},order=[],notes=[],cnt=0;
