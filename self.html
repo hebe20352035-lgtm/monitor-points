@@ -126,9 +126,7 @@ tr.segsep td{background:#F3F6F4;font-weight:600;font-size:13px;color:var(--ink2)
     <div class="steps"><span class="stp" id="st1">① 匯入</span><span class="stp" id="st2">② 改標紅處</span><span class="stp" id="st3">③ 看報價</span></div>
     <div class="row" style="margin-top:10px">
       <button class="btn sm" id="addSeg">＋ SEG</button>
-      <button class="btn sm" id="openImp">貼上匯入</button>
       <button class="btn sm" id="openDecl" title="客戶自寫計畫書、我們沒有 Word 檔時才用">客戶自寫計畫書</button>
-      <button class="btn sm" id="openConc">貼上濃度</button>
       <button class="btn sm pri" id="openSg">統計表產生器</button>
       <button class="btn sm" id="openStat">匯入統計表</button><input type="file" id="statFile" accept=".xlsx,.docx,.csv,.txt" hidden>
       <details class="more"><summary class="btn sm">更多 ▾</summary><div class="morebox">
@@ -1017,7 +1015,6 @@ $('#advChk').onchange=function(){document.body.classList.toggle('adv',this.check
 
 /* ---------- 匯入／匯出 ---------- */
 function syncTop(){$('#cname').value=state.name||'';$('#total').value=state.total||''}
-$('#openImp').onclick=function(){$('#impModal').classList.add('show')};
 $('#impClose').onclick=function(){$('#impModal').classList.remove('show')};
 function doImport(replace){
   var lines=$('#impText').value.split(/\r?\n/).map(function(s){return s.trim()}).filter(Boolean);
@@ -1552,7 +1549,6 @@ $('#statFile').onchange=async function(e){
     if(r2.notes.length)h+='<div class="note" style="color:#C0392B"><ul style="margin:4px 0 0 18px;padding:0">'+r2.notes.map(function(s){return'<li>'+esc(s)+'</li>'}).join('')+'</ul></div>'}
   $('#impReport').innerHTML=h+'</div>';$('#repClose').onclick=function(){$('#impReport').innerHTML=''}};
 
-$('#openConc').onclick=function(){$('#concModal').classList.add('show')};
 $('#concClose').onclick=function(){$('#concModal').classList.remove('show')};
 $('#concGo').onclick=function(){
   var r=applyConc($('#concText').value);
