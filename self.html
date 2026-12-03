@@ -1261,30 +1261,39 @@ function docBlocks(buf){
 /* ---------- 圖片內文字（EMF / WMF）與歷年統計表 ---------- */
 async function inflateBytes(u8){var ds=new DecompressionStream('deflate');var w=ds.writable.getWriter();w.write(u8);w.close();return new Uint8Array(await new Response(ds.readable).arrayBuffer())}
 function emfTexts(u8){
-  var dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);var o=0,out=[];
+  var dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);var o=0,out=[],fonts={},cw=0;
   while(o+8<=u8.length){var ty=dv.getUint32(o,true),sz=dv.getUint32(o+4,true);if(sz<8||o+sz>u8.length)break;
-    if(ty===84||ty===83){var xr=dv.getInt32(o+36,true),yr=dv.getInt32(o+40,true),n=dv.getUint32(o+44,true),off=dv.getUint32(o+48,true);var s='';
+    if(ty===82&&sz>=36){fonts[dv.getUint32(o+8,true)]=dv.getInt32(o+28,true)}
+    else if(ty===37){var h=dv.getUint32(o+8,true);if(fonts[h]!==undefined)cw=fonts[h]}
+    else if(ty===84||ty===83){var xr=dv.getInt32(o+36,true),yr=dv.getInt32(o+40,true),n=dv.getUint32(o+44,true),off=dv.getUint32(o+48,true);var s='';
       if(ty===84){for(var i=0;i<n;i++)s+=String.fromCharCode(dv.getUint16(o+off+i*2,true))}
       else{try{s=new TextDecoder('big5').decode(u8.subarray(o+off,o+off+n))}catch(e){}}
-      out.push({x:xr,y:yr,t:s})}
+      out.push({x:xr,y:yr,t:s,w:cw})}
     o+=sz}
   return out}
 function wmfTexts(u8){
-  var dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);var o=0,out=[];
+  var dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);var o=0,out=[],tbl=[],cw=0;
   if(dv.getUint32(0,true)===0x9AC6CDD7)o=22;o+=18;
   function dec(a,n){var b=u8.subarray(a,a+n);var hi=false;for(var i=0;i<b.length;i++)if(b[i]>127)hi=true;if(!hi)return String.fromCharCode.apply(null,b);try{return new TextDecoder('big5').decode(b)}catch(e){return ''}}
+  function alloc(v){var k=0;while(tbl[k]!==undefined)k++;tbl[k]=v}
+  var CRE={0x02FA:1,0x02FC:1,0x00F7:1,0x06FF:1,0x0142:1,0x01F9:1};
   while(o+6<=u8.length){var sz=dv.getUint32(o,true)*2,fn=dv.getUint16(o+4,true);if(sz<6||o+sz>u8.length)break;
-    if(fn===0x0A32){var y=dv.getInt16(o+6,true),x=dv.getInt16(o+8,true),n=dv.getUint16(o+10,true),op=dv.getUint16(o+12,true);var st=o+14+((op&6)?8:0);out.push({x:x,y:y,t:dec(st,n)})}
-    else if(fn===0x0521){var n2=dv.getUint16(o+6,true);var ye=o+8+((n2+1)&~1);out.push({x:dv.getInt16(ye+2,true),y:dv.getInt16(ye,true),t:dec(o+8,n2)})}
+    if(fn===0x02FB){alloc(sz>=16?dv.getInt16(o+14,true):0)}
+    else if(CRE[fn])alloc(null);
+    else if(fn===0x01F0){var di=dv.getUint16(o+6,true);if(tbl[di]!==undefined)delete tbl[di]}
+    else if(fn===0x012D){var si=dv.getUint16(o+6,true);if(typeof tbl[si]==='number')cw=tbl[si]}
+    else if(fn===0x0A32){var y=dv.getInt16(o+6,true),x=dv.getInt16(o+8,true),n=dv.getUint16(o+10,true),op=dv.getUint16(o+12,true);var st=o+14+((op&6)?8:0);out.push({x:x,y:y,t:dec(st,n),w:cw})}
+    else if(fn===0x0521){var n2=dv.getUint16(o+6,true);var ye=o+8+((n2+1)&~1);out.push({x:dv.getInt16(ye+2,true),y:dv.getInt16(ye,true),t:dec(o+8,n2),w:cw})}
     o+=sz}
   return out}
 async function picTokens(p){
-  try{var data=p.data;if(p.comp===0)data=await inflateBytes(data);return(p.emf?emfTexts(data):wmfTexts(data)).map(function(x){return{x:x.x,y:x.y,t:String(x.t).trim()}}).filter(function(x){return x.t})}catch(e){return[]}
+  try{var data=p.data;if(p.comp===0)data=await inflateBytes(data);return(p.emf?emfTexts(data):wmfTexts(data)).map(function(x){return{x:x.x,y:x.y,t:String(x.t).trim(),w:x.w}}).filter(function(x){return x.t})}catch(e){return[]}
 }
 function parseStatTokens(tk,codes){
   var dates=tk.filter(function(a){return /^\d{2,3}[.\/]?\d{2}[.\/]?\d{2}$/.test(a.t)&&a.t.replace(/\D/g,'').length>=6});
   var segs=tk.filter(function(a){return /^SEG[-_－]?\d+$/i.test(a.t)||(codes&&codes.indexOf(a.t.toUpperCase())>=0)});
   if(!segs.length||dates.length<2)return null;
+  var minDX=Math.min.apply(null,dates.map(function(a){return a.x}));if(!isFinite(minDX))minDX=null;
   var minX=Math.min.apply(null,segs.map(function(a){return a.x}));
   segs=segs.filter(function(a){return a.x<=minX+80}).sort(function(a,b){return a.y-b.y});
   var cand=[];for(var i=1;i<segs.length;i++)cand.push((segs[i].y-segs[i-1].y)/2);
@@ -1298,7 +1307,15 @@ function parseStatTokens(tk,codes){
     var nums=rt.filter(function(a){return /^[<＜]?[\d.]+$/.test(a.t)||a.t==='-'||a.t==='—'});
     var lvl=rt.filter(function(a){return /級$/.test(a.t)}).pop();
     var xr=null;for(var j=rt.length-1;j>=0;j--){if(lvl&&rt[j]===lvl)continue;if(/^[<＜]?[\d.]+$/.test(rt[j].t)||rt[j].t==='-'||rt[j].t==='—'){xr=rt[j];break}}
-    rows.push({seg:sg.t.toUpperCase(),name:name.trim(),unit:unit,x95:(xr&&/\d/.test(xr.t))?xr.t:'',n:nums.length})
+    var x95s=(xr&&/\d/.test(xr.t))?xr.t:'',ndN=0,ndMiss=false;
+    if(x95s&&xr&&minDX!==null){
+      var vl=rt.filter(function(a){return/^[\d.]+$/.test(a.t)&&a.x>=minDX-200&&a.x<xr.x-300&&a.w!==undefined});
+      var thin=vl.filter(function(a){return a.w<=400}).length;
+      if(thin){
+        var rawv=vl.map(function(a){return parseFloat(a.t)}),hv=vl.map(function(a){return a.w<=400?parseFloat(a.t)/2:parseFloat(a.t)});
+        var pr=sgPct(rawv,0.95),pv=parseFloat(xr.t);
+        var ph=sgPct(hv,0.95);if(pv&&Math.abs(pr-pv)<=0.0005+0.01*pv){if(Math.abs(ph-pr)/pr>=0.001){ndN=thin;x95s=sgFmt(ph)}}else ndMiss=true}}
+    rows.push({seg:sg.t.toUpperCase(),name:name.trim(),unit:unit,x95:x95s,n:nums.length,ndN:ndN,ndMiss:ndMiss,x95raw:(xr&&/\d/.test(xr.t))?xr.t:''})
   });
   return rows;
 }
@@ -1410,6 +1427,8 @@ async function parseDocx(file){
       hits.forEach(function(i){if(mm&&/粉塵/.test(i.name)&&!/總|可呼吸/.test(i.name))i.name='第'+mm[1]+'種'+mm[2]+'粉塵';if(sfrom)i.sflag={from:sr.seg,to:sg.code};i.conc=sr.x95;i.src='x95';i.unit=/mg/i.test(sr.unit)?'mg/m³':(/ppm/i.test(sr.unit)?'ppm':'');applied++})});
     res.segs.forEach(function(g){g.items.forEach(function(i){if(i.sflag)res.notes.push('統計表寫在 '+i.sflag.from+'「'+i.name+'」，但採樣策略表這項在 '+i.sflag.to+'，已先填入 '+i.sflag.to+'，請確認 SEG 代號')})});
     res.ok.push('歷年統計表：讀到 '+res.stat.length+' 列，填入 '+applied+' 項 X95');
+    var ndr=res.stat.filter(function(x){return x.ndN});if(ndr.length)res.ok.push('統計表有細體（小於）數值，已除以 2 後重算 X95：'+ndr.map(function(x){return x.seg+' '+x.name+'（'+x.x95raw+'→'+x.x95+'）'}).join('、'));
+    res.stat.filter(function(x){return x.ndMiss}).forEach(function(x){res.notes.push('統計表 '+x.seg+' '+x.name+'：有細體（小於）數值，但無法自動重算 X95，維持原值 '+x.x95raw+'，請人工確認')});
   }
   var spl=[];res.segs.forEach(function(g){
     if(g._pls&&g._pls.length>1){g._pls.forEach(function(pl){
@@ -1803,10 +1822,11 @@ function sgCalc(r){
   var vs=[];SG.dates.forEach(function(d,j){var p=sgParse(r.d.v[j],r.d.nd[j]);if(p)vs.push(p)});
   var o={n:vs.length,pel:r.inf.pel};
   if(!vs.length){o.method='待填';return o}
-  var nums=vs.map(function(p){return p.n});
+  var nums=vs.map(function(p){return p.nd?p.n/2:p.n}),ndc=vs.filter(function(p){return p.nd}).length;
   var md=r.d.mode||'';if(md!=='p95'&&md!=='max')md=vs.length>=6?'p95':'max';
   o.mode=md;
   if(md==='p95'){o.x=sgPct(nums,0.95);o.method='第95百分位'}else{o.x=Math.max.apply(null,nums);o.method='取最高值（'+vs.length+'次）'}
+  if(ndc)o.method+='；含 '+ndc+' 筆小於值，已除以 2'
   o.lv=isNaN(o.pel)?'待確認':(o.x>=o.pel?'第三級':(o.x>=o.pel*0.5?'第二級':'第一級'));
   return o}
 function sgRender(){
@@ -1949,7 +1969,7 @@ $('#sgExp').onclick=function(){
   [[cX,'第95百分位1'],[cL,'暴露等級2']].forEach(function(a){put(0,a[0],a[1],1);put(1,a[0],'',1);merges.push(sgColL(a[0])+'1:'+sgColL(a[0])+'2')});
   rows.forEach(function(r,i){var c=sgCalc(r),rr=2+i;
     put(rr,0,r.g.code,2);put(rr,1,r.it.name,2);put(rr,2,isNaN(r.inf.pel)?'—':r.inf.pel,2);put(rr,3,r.inf.unit==='mg/m³'?'mg/m3':r.inf.unit,2);
-    for(var j=0;j<nd;j++){var p=j<SG.dates.length?sgParse(r.d.v[j],r.d.nd[j]):null;put(rr,4+j,p?p.n:'',p?(p.nd?4:3):2)}
+    for(var j=0;j<nd;j++){var p=j<SG.dates.length?sgParse(r.d.v[j],r.d.nd[j]):null;put(rr,4+j,p?(p.nd?parseFloat(Number(p.n/2).toPrecision(6)):p.n):'',p?(p.nd?4:3):2)}
     var rg='E'+(rr+1)+':'+sgColL(3+nd)+(rr+1),xc=sgColL(cX)+(rr+1);
     put(rr,cX,parseFloat(Number(c.x).toPrecision(6)),2,c.mode==='max'?'IFERROR(MAX('+rg+'),0)':'IFERROR(_xlfn.PERCENTILE.INC('+rg+',0.95),0)');
     put(rr,cL,c.lv||'',2,'IFERROR(IF('+xc+'>=C'+(rr+1)+',"第三級",IF('+xc+'>=C'+(rr+1)+'*0.5,"第二級","第一級")),"")')});
