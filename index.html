@@ -127,7 +127,7 @@ tr.segsep td{background:#F3F6F4;font-weight:600;font-size:13px;color:var(--ink2)
     <div class="row" style="margin-top:10px">
       <button class="btn sm" id="addSeg">＋ SEG</button>
       <button class="btn sm" id="openImp">貼上匯入</button>
-      <button class="btn sm" id="openDecl">貼上申報系統表</button>
+      <button class="btn sm" id="openDecl" title="客戶自寫計畫書、我們沒有 Word 檔時才用">客戶自寫計畫書</button>
       <button class="btn sm" id="openConc">貼上濃度</button>
       <button class="btn sm pri" id="openSg">統計表產生器</button>
       <button class="btn sm" id="openStat">匯入統計表</button><input type="file" id="statFile" accept=".xlsx,.docx,.csv,.txt" hidden>
@@ -211,11 +211,13 @@ tr.segsep td{background:#F3F6F4;font-weight:600;font-size:13px;color:var(--ink2)
 </div></div>
 
 <div class="modal" id="declModal"><div class="box">
-  <h2 style="margin:0 0 6px;font-size:16px">貼上申報系統表（客戶自行擬定計畫書時用）</h2>
-  <div class="hint" style="margin-bottom:6px">① 在申報系統用滑鼠選取「物理性/化性直讀」和「化學性因子」兩張表，Ctrl+C，貼在下面（兩張表可一起貼）。<br>② 人數：選客戶給的 SEG 人數 Excel（SEG／作業區域／人數）。可先選、也可匯入後再選，系統用 SEG 代號對。</div>
+  <h2 style="margin:0 0 4px;font-size:16px">客戶自寫計畫書（我們沒有 Word 檔）</h2>
+  <div class="hint" style="margin-bottom:8px;color:#B42318">只有客戶自己寫計畫書、我們手上沒有計畫書時才用。有 Word 計畫書請用「匯入計畫書」。</div>
+  <div class="hint"><b>① 選人數 Excel</b>（客戶給的 SEG 作業人數表；場所名稱以 Excel 為主）</div>
+  <div class="row" style="margin:4px 0 8px"><button class="btn sm" id="declPpl">選人數 Excel</button><input type="file" id="declPplFile" accept=".xlsx,.csv" hidden><span class="hint" id="declPplInfo"></span></div>
+  <div class="hint"><b>② 貼申報系統表</b>（滑鼠選取「物理性/化性直讀」和「化學性因子」兩張表，Ctrl+C，貼在下面）</div>
   <textarea id="declText" placeholder="SEG代號	作業區域	作業描述	化學物質	危害因子	個人/區域監測	採樣點數"></textarea>
-  <div class="row" style="margin-top:8px"><button class="btn sm" id="declPpl">選人數 Excel</button><input type="file" id="declPplFile" accept=".xlsx,.csv" hidden><span class="hint" id="declPplInfo"></span></div>
-  <div class="row" style="margin-top:8px"><button class="btn pri" id="declGo">匯入（附加）</button><button class="btn" id="declGo2">匯入（覆蓋目前 SEG）</button><button class="btn del" id="declClose">取消</button></div>
+  <div class="row" style="margin-top:8px"><button class="btn pri" id="declGo">③ 匯入</button><button class="btn del" id="declClose">取消</button></div>
   <div id="declRep" class="hint" style="margin-top:8px"></div>
 </div></div>
 <datalist id="chemlist"></datalist>
@@ -1091,7 +1093,7 @@ function declImport(replace){
     (miss.length&&!DECL_PPL?'<br><span style="color:#B5651D">人數尚未填：請選人數 Excel（選完會自動補上現有卡片）。</span>':(miss.length?'<br><span style="color:#B42318">Excel 對不到人數：'+esc(miss.join('、'))+'，請手填。</span>':''))+
     (bad.length?'<br><span style="color:#B42318">系統查無這些化學品，請確認品名：'+esc(bad.join('、'))+'</span>':'')+
     '<br>濃度要再匯入統計表或用統計表產生器。'}
-$('#declGo').onclick=function(){declImport(false)};$('#declGo2').onclick=function(){declImport(true)};
+$('#declGo').onclick=function(){declImport(false)};
 
 /* ---------- 匯入計畫書 (.docx) ---------- */
 var W_NS='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
