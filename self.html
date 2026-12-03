@@ -127,6 +127,7 @@ tr.segsep td{background:#F3F6F4;font-weight:600;font-size:13px;color:var(--ink2)
     <div class="row" style="margin-top:10px">
       <button class="btn sm" id="addSeg">＋ SEG</button>
       <button class="btn sm" id="openImp">貼上匯入</button>
+      <button class="btn sm" id="openDecl">貼上申報系統表</button>
       <button class="btn sm" id="openConc">貼上濃度</button>
       <button class="btn sm pri" id="openSg">統計表產生器</button>
       <button class="btn sm" id="openStat">匯入統計表</button><input type="file" id="statFile" accept=".xlsx,.docx,.csv,.txt" hidden>
@@ -227,6 +228,14 @@ tr.segsep td{background:#F3F6F4;font-weight:600;font-size:13px;color:var(--ink2)
   <div class="row" style="margin-top:8px"><button class="btn pri" id="impGo">匯入（附加）</button><button class="btn" id="impGo2">匯入（覆蓋目前 SEG）</button><button class="btn del" id="impClose">取消</button></div>
 </div></div>
 
+<div class="modal" id="declModal"><div class="box">
+  <h2 style="margin:0 0 6px;font-size:16px">貼上申報系統表（客戶自行擬定計畫書時用）</h2>
+  <div class="hint" style="margin-bottom:6px">① 在申報系統用滑鼠選取「物理性/化性直讀」和「化學性因子」兩張表，Ctrl+C，貼在下面（兩張表可一起貼）。<br>② 人數：選客戶給的 SEG 人數 Excel（SEG／作業區域／人數）。可先選、也可匯入後再選，系統用 SEG 代號對。</div>
+  <textarea id="declText" placeholder="SEG代號	作業區域	作業描述	化學物質	危害因子	個人/區域監測	採樣點數"></textarea>
+  <div class="row" style="margin-top:8px"><button class="btn sm" id="declPpl">選人數 Excel</button><input type="file" id="declPplFile" accept=".xlsx,.csv" hidden><span class="hint" id="declPplInfo"></span></div>
+  <div class="row" style="margin-top:8px"><button class="btn pri" id="declGo">匯入（附加）</button><button class="btn" id="declGo2">匯入（覆蓋目前 SEG）</button><button class="btn del" id="declClose">取消</button></div>
+  <div id="declRep" class="hint" style="margin-top:8px"></div>
+</div></div>
 <datalist id="chemlist"></datalist>
 
 <script>
@@ -1025,6 +1034,82 @@ function doImport(replace){
   renderSegs();save();update(true);$('#impModal').classList.remove('show');$('#impText').value='';
 }
 $('#impGo').onclick=function(){doImport(false)};$('#impGo2').onclick=function(){doImport(true)};
+
+
+/* ---------- 貼上申報系統表（無計畫書時） ---------- */
+var DECL_PPL=null;
+function declCode(c){c=String(c||'').trim();var m=c.match(/(\d+)/);if(/^\d+$/.test(c))return'SEG'+String(parseInt(c)).padStart(2,'0');m=c.match(/^SEG[-_－\s]*(\d+)$/i);if(m)return'SEG'+String(parseInt(m[1])).padStart(2,'0');return c.toUpperCase()}
+function declNum(c){var m=String(c||'').match(/(\d+)\s*$/);return m?parseInt(m[1]):String(c||'')}
+function declRowOf(code,area){
+  if(!DECL_PPL)return null;var rows=DECL_PPL.filter(function(r){return declNum(r.code)===declNum(code)});
+  if(!rows.length)return null;if(rows.length===1)return rows[0];
+  var pc=placeCore(area),hit=rows.filter(function(r){var rc=placeCore(r.area);return rc&&pc&&(rc===pc||rc.indexOf(pc)>=0||pc.indexOf(rc)>=0)});
+  return hit.length===1?hit[0]:null}
+function declPplOf(code,area){var r=declRowOf(code,area);return r?String(r.n):''}
+function declFillPpl(){var n=0;state.segs.forEach(function(g){var r=declRowOf(g.code,g.name);if(!r)return;
+  if(g.decl&&r.area){g.name=r.area;delete g.decl}
+  if(String(g.people||'').trim()===''){g.people=String(r.n);n++}});return n}
+function declParse(text){
+  var mode='',segs={},order=[],notes=[],cnt=0;
+  text.split(/\r?\n/).forEach(function(ln){
+    var t=ln.trim();if(!t)return;
+    if(/^SEG\s*代號/.test(t)){var hh=t.split('\t');mode=hh.some(function(x){return/化學物質/.test(x)})?'chem':'phys';return}
+    if(/物理性|化性直讀|化學性因子/.test(t)&&t.indexOf('\t')<0)return;
+    var p=ln.split('\t').map(function(x){return x.trim()});
+    if(!mode||p.length<5)return;
+    var code=declCode(p[0]),area=p[1],name,mt,pts;
+    if(mode==='chem'){var raw=p[3]||'';var cm=raw.match(/^\(?\s*(\d{2,7}-\d{2}-\d)\s*\)?\s*(.*)$/);var cas=cm?cm[1]:'',nm0=cm?cm[2].trim():raw;
+      var ch=cas?findChem(IDX,cas):null;if(!ch&&nm0)ch=findChem(IDX,nm0);name=ch?ch.z:(nm0||cas);mt=p[5]||'';pts=p[6]||''}
+    else{name=(p[3]||'').trim();mt=p[4]||'';pts=p[5]||''}
+    if(!name)return;
+    var method=/區域/.test(mt)?'區域採樣':(/個人/.test(mt)?'個人採樣':'');
+    var key=code+'|'+area;
+    if(!segs[key]){segs[key]={code:code,name:area,group:'',people:'',items:[],_i:{},decl:1};order.push(key)}
+    var s=segs[key],ik=name+'|'+method,it=s._i[ik];
+    var n=(String(pts).match(/\d+/)||[''])[0];
+    if(!it){it={name:name,cur:n,conc:'',src:'x95',unit:'',pel:'',method:method};if(n==='')it.flag='cur';s._i[ik]=it;s.items.push(it)}
+    else if(n!=='')it.cur=String((parseFloat(it.cur)||0)+parseFloat(n));
+    cnt++});
+  return{segs:order.map(function(k){var s=segs[k];delete s._i;return s}),cnt:cnt}}
+$('#openDecl').onclick=function(){$('#declModal').classList.add('show')};
+$('#declClose').onclick=function(){$('#declModal').classList.remove('show')};
+$('#declPpl').onclick=function(){$('#declPplFile').click()};
+$('#declPplFile').onchange=async function(){
+  var f=this.files[0];this.value='';if(!f)return;
+  try{var rows=[];
+    if(/\.csv$/i.test(f.name)){(await f.text()).split(/\r?\n/).forEach(function(l){rows.push(l.split(/[,\t]/))})}
+    else{var gs=await xlsxGrids(await f.arrayBuffer());gs.forEach(function(g){(g.grid||g).forEach(function(r){rows.push(r)})})}
+    var out=[];rows.forEach(function(r){r=r.map(function(x){return String(x==null?'':x).trim()});
+      var ci=-1;for(var i=0;i<r.length;i++){if(/^SEG[-_－\s]*\d+$/i.test(r[i])||/^\d{1,3}$/.test(r[i])&&i===0){ci=i;break}}
+      if(ci<0)return;var nums=r.slice(ci+1).filter(function(x){return/^\d+(\.\d+)?$/.test(x)});if(!nums.length)return;
+      var area=r.slice(ci+1).filter(function(x){return x&&!/^\d+(\.\d+)?$/.test(x)}).join('');
+      out.push({code:declCode(r[ci]),area:area,n:parseInt(nums[nums.length-1])})});
+    if(!out.length){$('#declPplInfo').textContent='讀不到 SEG 人數，請確認格式（SEG、作業區域、人數）';return}
+    DECL_PPL=out;var n=declFillPpl();$('#declPplInfo').textContent='已讀 '+out.length+' 列人數'+(n?'，已補上現有卡片 '+n+' 張':'');
+    if(n){renderSegs();save();update(true)}
+  }catch(e){$('#declPplInfo').textContent='讀取失敗：'+e.message}};
+function declImport(replace){
+  var r=declParse($('#declText').value);
+  if(!r.segs.length){$('#declRep').innerHTML='<span style="color:#B42318">讀不到資料。請確認有貼到表頭（SEG代號…）和資料列。</span>';return}
+  farmFlush();
+  var cur=replace?[]:state.segs.filter(function(g){return(g.name||g.group||g.people)||(g.items||[]).some(function(i){return i.name})});
+  r.segs.forEach(function(s){
+    var ex=cur.filter(function(g){return g.code===s.code&&(g.name===s.name||!g.name||(function(){var r=declRowOf(s.code,s.name);return!!r&&r.area===g.name})())})[0];
+    if(ex){if(!ex.name)ex.name=s.name;s.items.forEach(function(it){var d=(ex.items||[]).filter(function(x){return x.name===it.name&&String(x.method||'')===String(it.method||'')})[0];if(!d){if(ex.items.length===1&&!ex.items[0].name)ex.items=[];ex.items.push(it)}})}
+    else cur.push(s)});
+  cur=cur.map(function(g,i){return{g:g,i:i}}).sort(function(x,y){var a=declNum(x.g.code),b=declNum(y.g.code);return(typeof a==='number'&&typeof b==='number'&&a!==b)?a-b:x.i-y.i}).map(function(o){return o.g});
+  state.segs=cur;
+  var np=declFillPpl();
+  var miss=state.segs.filter(function(g){return String(g.people||'').trim()===''}).map(function(g){return g.code+(g.name?'（'+g.name+'）':'')});
+  var multi={};r.segs.forEach(function(s){multi[s.code]=(multi[s.code]||0)+1});var ms=Object.keys(multi).filter(function(k){return multi[k]>1});
+  var bad=[];state.segs.forEach(function(g){(g.items||[]).forEach(function(i){if(i.name&&!findChem(IDX,i.name)&&!/噪音|二氧化碳|照度/.test(i.name))bad.push(g.code+' '+i.name)})});
+  renderSegs();save();update(true);
+  $('#declRep').innerHTML='已匯入 '+r.segs.length+' 張 SEG 卡、'+r.cnt+' 筆項目。'+(np?'人數已補 '+np+' 張。':'')+
+    (ms.length?'<br>'+esc(ms.join('、'))+' 有多個作業區域，已分成各自一張卡。':'')+
+    (miss.length&&!DECL_PPL?'<br><span style="color:#B5651D">人數尚未填：請選人數 Excel（選完會自動補上現有卡片）。</span>':(miss.length?'<br><span style="color:#B42318">Excel 對不到人數：'+esc(miss.join('、'))+'，請手填。</span>':''))+
+    (bad.length?'<br><span style="color:#B42318">系統查無這些化學品，請確認品名：'+esc(bad.join('、'))+'</span>':'')+
+    '<br>濃度要再匯入統計表或用統計表產生器。'}
+$('#declGo').onclick=function(){declImport(false)};$('#declGo2').onclick=function(){declImport(true)};
 
 /* ---------- 匯入計畫書 (.docx) ---------- */
 var W_NS='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
