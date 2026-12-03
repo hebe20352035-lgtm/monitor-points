@@ -171,6 +171,7 @@ tr.segsep td{background:#F3F6F4;font-weight:600;font-size:13px;color:var(--ink2)
     <div class="row" style="justify-content:space-between"><b>各廠資料夾</b><span class="hint">匯入計畫書後自動存入，點開看進度</span></div>
     <div class="row" style="margin-top:8px"><input id="farmQ" placeholder="搜尋客戶名稱" style="flex:1 1 160px"><button class="btn sm pri" id="farmBak">匯出（壓縮檔）</button><button class="btn sm" id="farmRes">匯入（壓縮檔／檔案）</button><input type="file" id="farmResFile" accept=".zip,.json" multiple hidden></div>
     <div class="row" style="margin-top:6px"><button class="btn sm" id="farmAll">全選／取消全選</button><button class="btn sm" id="farmStarF">只看★（0）</button><button class="btn sm" id="farmDelSel" style="color:#b3261e;border-color:#e3b5b1">刪除勾選的廠</button></div>
+    <div class="row" id="farmChips" style="margin-top:8px;gap:6px;flex-wrap:wrap"></div>
     <div class="hint" style="margin-top:6px" id="farmStat">交接：A 按「匯出」得到壓縮檔（每間廠一個資料夾，內有：資料.json、報價數量表 Word、點數調整說明 Word）→ B 按「匯入」選該壓縮檔（或解壓後的單廠 .json），就會帶入 A 的資料。勾選廠名左邊的方框可只匯出指定的廠。資料存在這台電腦的瀏覽器，清除瀏覽器資料會消失，請定期匯出。</div>
   </div>
   <div id="farmList"></div>
@@ -1678,7 +1679,13 @@ async function farmInit(){
 var _update0=update;update=function(r){_update0(r);farmSchedule()};
 window.addEventListener('beforeunload',farmFlush);
 document.addEventListener('visibilitychange',function(){if(document.hidden)farmFlush()});
-var selF={},onlyStar=false;
+var selF={},onlyStar=false,zyF='',onlyUp=false,byTime=false;
+var ZY=[['ㄅ','八'],['ㄆ','趴'],['ㄇ','媽'],['ㄈ','發'],['ㄉ','搭'],['ㄊ','他'],['ㄋ','拿'],['ㄌ','垃'],['ㄍ','呷'],['ㄎ','咖'],['ㄏ','哈'],['ㄐ','乩'],['ㄑ','七'],['ㄒ','夕'],['ㄓ','之'],['ㄔ','吃'],['ㄕ','尸'],['ㄖ','日'],['ㄗ','孜'],['ㄘ','疵'],['ㄙ','司'],['ㄚ～ㄦ','阿'],['ㄧ','一'],['ㄨ','圬'],['ㄩ','迂']];
+var ZYC=null;try{ZYC=new Intl.Collator('zh-Hant-TW-u-co-zhuyin')}catch(e){}
+function zyOf(name){var m=String(name||'').replace(/^[\s()（）\[\]【】「」]+/,'').charAt(0);
+  if(!ZYC||!/[\u4e00-\u9fff]/.test(m))return'其他';var k=-1;for(var i=0;i<ZY.length;i++){if(ZYC.compare(m,ZY[i][1])>=0)k=i;else break}return k<0?'其他':ZY[k][0]}
+function zyIdx(z){for(var i=0;i<ZY.length;i++)if(ZY[i][0]===z)return i;return 99}
+function farmUp(f){var sm=f.sum||{},c=+sm.cur||0,n=+sm.final||0,d=n-c;return d>=3?d:0}
 function farmFilesHtml(f){
   var fs=f.files||[],cur=h32(JSON.stringify(f.state)+'|'+(parseInt(f.qf)||1)),cur0=h32(JSON.stringify(f.state)+'|0'),lab={quote:'報價單',adj:'調整說明'};
   var h='<h3 style="margin:12px 0 4px;font-size:15px">此廠已產生的檔案</h3>';
@@ -1693,11 +1700,20 @@ function renderFarms(){
   if(onlyStar)a=a.filter(function(f){return f.star});
   var opened={};document.querySelectorAll('#farmList details[open]').forEach(function(d){opened[d.dataset.id]=1});
   if(q)a=a.filter(function(f){return f.name.indexOf(q)>=0});
+  var zc={},nUp=0;a.forEach(function(f){var z=zyOf(f.name);zc[z]=(zc[z]||0)+1;if(farmUp(f))nUp++});
+  var zs=Object.keys(zc).sort(function(x,y){return zyIdx(x)-zyIdx(y)});
+  if(zyF&&!zc[zyF])zyF='';
+  $('#farmChips').innerHTML='<button class="btn sm'+(!zyF&&!onlyUp?' pri':'')+'" data-zy="">全部（'+a.length+'）</button>'+
+    '<button class="btn sm'+(onlyUp?' pri':'')+'" data-up="1" title="每輪測點增加 3 點以上">點數明顯增加（'+nUp+'）</button>'+
+    zs.map(function(z){return'<button class="btn sm'+(zyF===z?' pri':'')+'" data-zy="'+z+'">'+z+'（'+zc[z]+'）</button>'}).join('')+
+    '<button class="btn sm" data-sort="1" style="margin-left:auto">'+(byTime?'改按注音分組':'改按更新時間排')+'</button>';
+  if(onlyUp)a=a.filter(farmUp);if(zyF)a=a.filter(function(f){return zyOf(f.name)===zyF});
+  if(!byTime)a.sort(function(x,y){return zyIdx(zyOf(x.name))-zyIdx(zyOf(y.name))||(y.star?1:0)-(x.star?1:0)||String(x.name).localeCompare(String(y.name),'zh-Hant-TW-u-co-zhuyin')});
   var el=$('#farmList');
   if(!a.length){el.innerHTML='<div class="card hint">'+(q?'找不到符合的廠':'還沒有資料。到「規劃」匯入計畫書後，會自動存到這裡。')+'</div>';return}
-  el.innerHTML=a.map(function(f){
-    var sm=f.sum||{};
-    return'<details class="fold farm'+(f.star?' starred':'')+'" data-id="'+f.id+'"'+(opened[f.id]?' open':'')+'><summary><button class="btn sm farmstar'+(f.star?' on':'')+'" data-star="'+f.id+'" title="標星號（例：已寄信等客戶回覆）">'+(f.star?'★':'☆')+'</button> <input type="checkbox" data-sel="'+f.id+'"'+(selF[f.id]?' checked':'')+' title="勾選後只匯出勾選的廠"> <b>'+esc(f.name)+'</b> <span class="badge">'+esc(f.status)+'</span> '+
+  var rowH=function(f){
+    var sm=f.sum||{},up=farmUp(f);
+    return'<details class="fold farm'+(f.star?' starred':'')+'" data-id="'+f.id+'"'+(opened[f.id]?' open':'')+'><summary><button class="btn sm farmstar'+(f.star?' on':'')+'" data-star="'+f.id+'" title="標星號（例：已寄信等客戶回覆）">'+(f.star?'★':'☆')+'</button> <input type="checkbox" data-sel="'+f.id+'"'+(selF[f.id]?' checked':'')+' title="勾選後只匯出勾選的廠"> <b>'+esc(f.name)+'</b> <span class="badge">'+esc(f.status)+'</span> '+(up?'<span class="badge" style="background:#e3eefb;color:#1d4f8f">點數增加 +'+up+'</span> ':'')+
       (sm.complete?'':'<span class="badge warn">待補 '+(sm.count||0)+' 項</span> ')+'<span class="hint">'+(sm.total||'—')+' 人｜每輪 '+sm.cur+' → '+sm.final+'｜'+fdate(f.upd)+(ART&&f.by?'｜<span data-by="'+esc(f.by)+'"></span>':'')+'</span> <button class="btn sm del" data-del="'+f.id+'" style="float:right">刪除</button></summary>'+
       '<div class="row" style="margin:8px 0;gap:6px"><select data-st="'+f.id+'">'+FSTAT.map(function(x){return'<option'+(x===f.status?' selected':'')+'>'+x+'</option>'}).join('')+'</select>'+
       '<button class="btn sm pri" data-open="'+f.id+'">開啟（回到規劃）</button><button class="btn sm" data-quote="'+f.id+'">報價單（Word）</button><button class="btn sm" data-word="'+f.id+'">調整說明（Word）</button><button class="btn sm" data-exp="'+f.id+'">匯出此廠檔案</button><button class="btn sm del" data-del="'+f.id+'">刪除</button></div>'+
@@ -1707,12 +1723,17 @@ function renderFarms(){
       farmFilesHtml(f)+'<h3 style="margin:12px 0 4px;font-size:15px">各 SEG 測點數</h3><div class="scroll"><table class="res fin">'+(f.fin||'')+'</table></div>'+
       '<h3 style="margin:12px 0 4px;font-size:15px">各化學品報價數量'+(f.qf?'（'+f.qf+' 次）':'')+'</h3><div class="scroll"><table class="res fin">'+(f.quote||'')+'</table></div>'+
       '<h3 style="margin:12px 0 4px;font-size:15px">樣本數計算細項</h3><div class="scroll"><table class="res">'+(f.detail||'')+'</table></div>'+
-      '<h3 style="margin:12px 0 4px;font-size:15px">客戶說明</h3><textarea class="say" readonly>'+esc(f.say||'')+'</textarea><button class="btn sm" data-copy="'+f.id+'">複製客戶說明</button></details>'}).join('');
+      '<h3 style="margin:12px 0 4px;font-size:15px">客戶說明</h3><textarea class="say" readonly>'+esc(f.say||'')+'</textarea><button class="btn sm" data-copy="'+f.id+'">複製客戶說明</button></details>'};
+  var lastZ=null;el.innerHTML=a.map(function(f){var z=zyOf(f.name),hd='';
+    if(!byTime&&!zyF&&z!==lastZ){lastZ=z;hd='<div style="margin:14px 0 4px;font-weight:700;color:var(--g,#1f5a46);font-size:15px">'+z+'</div>'}
+    return hd+rowH(f)}).join('');
   if(ART&&typeof claude!=='undefined'){claude.use('user').then(function(u){if(!u)return;var ids=uqA(a.map(function(f){return f.by}).filter(Boolean));if(!ids.length)return;return u.profiles(ids).then(function(ps){document.querySelectorAll('#farmList [data-by]').forEach(function(s){var p=ps[s.dataset.by];s.textContent='最後編輯：'+((p&&p.name)||'同事')})})})['catch'](function(){})}
 }
 function farmUpd(id,fn,later){var f0=FARMS.find(function(x){return x.id===id});if(!f0)return;var f=JSON.parse(JSON.stringify(f0));fn(f);f.upd=Date.now();farmPut(f,later)}
 $('#farmQ').oninput=renderFarms;
 $('#farmStarF').onclick=function(){onlyStar=!onlyStar;renderFarms()};
+$('#farmChips').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+  if(b.dataset.sort){byTime=!byTime}else if(b.dataset.up){onlyUp=!onlyUp;zyF=''}else{zyF=b.dataset.zy;onlyUp=false}renderFarms()});
 $('#farmList').addEventListener('change',function(e){if(e.target.dataset.sel){selF[e.target.dataset.sel]=e.target.checked;return}var id=e.target.dataset.st;if(id)farmUpd(id,function(f){f.status=e.target.value;var b=e.target.closest('details').querySelector('summary .badge');if(b)b.textContent=f.status})});
 $('#farmList').addEventListener('input',function(e){var id=e.target.dataset.note;if(id)farmUpd(id,function(f){f.note=e.target.value},true)});
 $('#farmList').addEventListener('click',function(e){
