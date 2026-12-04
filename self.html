@@ -1146,7 +1146,7 @@ async function unzipEntry(buf,want){
   }
   throw new Error('找不到 '+want);
 }
-function segCodeOf(cell,strict){var raw=String(cell==null?'':cell).replace(/（/g,'(').replace(/）/g,')').trim();if(!raw)return null;var n=raw.replace(/[\s　]+/g,'');var m=n.match(/SEG[-_－]?\d+/i);if(m)return m[0].toUpperCase();if(strict)return null;var tok=raw.split(/[\s　(]/)[0];if(/^(?:[A-Za-z]{0,4}[-_－]?\d{1,3}[A-Za-z]?|\d{1,2}[-－]\d{1,3}[A-Za-z]?)$/.test(tok))return tok.replace(/－/g,'-').toUpperCase();return null}
+function segCodeOf(cell,strict){var raw=String(cell==null?'':cell).replace(/（/g,'(').replace(/）/g,')').trim();if(!raw)return null;var n=raw.replace(/[\s　]+/g,'');var m=n.match(/SEG[-_－]?\d+/i);if(m)return m[0].toUpperCase();if(strict)return null;var tok=raw.split(/[\s　(]/)[0];if(/^(?:[A-Za-z]{0,4}[-_－]?\d{1,3}[A-Za-z]?|\d{1,2}[-－]\d{1,3}[A-Za-z]?|[A-Za-z]{1,3}\d{1,3}(?:[A-Za-z]{1,3}\d{1,3})+)$/.test(tok))return tok.replace(/－/g,'-').toUpperCase();return null}
 function normT(s){return String(s||'').replace(/[\s　]+/g,'').replace(/[（）]/g,function(c){return c==='（'?'(':')'})}
 function pText(p){var s='';var ts=p.getElementsByTagNameNS(W_NS,'t');for(var i=0;i<ts.length;i++)s+=ts[i].textContent;return s}
 function tblGrid(tbl){
