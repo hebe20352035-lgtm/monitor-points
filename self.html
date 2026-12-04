@@ -1971,22 +1971,25 @@ $('#sgFile').onchange=async function(){
     oldD.forEach(function(d,j){var n=dates.indexOf(d);if(d&&n>=0){a.v[n]=o.v[j]||'';a.nd[n]=!!o.nd[j];a.un[n]=!!(o.un&&o.un[j])}});nv[k]=a});
   SG={dates:dates,vals:nv,alias:SG.alias||{}};
   var rows=sgRows(),used=[],matchedCnt=0;
-  all.forEach(function(e,ei){
+  var namedFill=[];
+  [1,2].forEach(function(pass){all.forEach(function(e,ei){
     var j=dates.indexOf(e.date);if(j<0)return;
     var en=e.nd?e.n/2:e.n;/* 小於(<)的監測值一律除以 2 再帶入 */
     var cand=rows.filter(function(r){return sgSameChem(r.it.name,e.name)});
     if(!cand.length)return;
     var pm=cand.filter(function(r){return sgAliasOK(r.g.code,e.place)||sgPlaceEx(r.g.name,e.place)}),viaName=pm.length>0;
     if(!pm.length)pm=cand.filter(function(r){return sgPlaceOK(r.g.name,e.place)});
-    if(!pm.length&&cand.length===1){pm=cand;viaName=true}
+    if(pass===1&&!pm.length)return;if(pass===2&&pm.length)return;
+    if(pass===2&&cand.length===1){if(namedFill.indexOf(rows.indexOf(cand[0])+'|'+j)>=0){msgs.push(e.date+' '+e.name+'（'+e.place+'）：這個場所沒有對到計畫書的 SEG，而該 SEG 已有對到場所名稱的數據，未填入');return}pm=cand;viaName=true}
     if(!pm.length){msgs.push(e.date+' '+e.name+'（'+e.place+'）：計畫書沒有這個場所的 SEG，或該 SEG 沒有此項目，未填入（可在該 SEG 的「報告場所名稱」手打這個名稱）');return}
     pm.forEach(function(r){
+      if(pass===1)namedFill.push(rows.indexOf(r)+'|'+j);
       if(!r.d.un)r.d.un=[];
       var _x=findChem(IDX,sgNm(r.it.name)),_y=findChem(IDX,sgNm(e.name)),exact=(sgNmX(r.it.name)===sgNmX(e.name)||!!(_x&&_y&&_x===_y&&!/粉塵/.test(e.name)))&&(viaName||pm.length===1);
       var old=sgParse(r.d.v[j],r.d.nd[j]),clash=!!(old&&old.n!==en);
       if(!old||en>old.n||(en===old.n&&old.nd&&!e.nd)){r.d.v[j]=sgFmt(en);r.d.nd[j]=e.nd}
       if(!exact||(clash&&!viaName))r.d.un[j]=true;else if(viaName)r.d.un[j]=false;
-      if(used.indexOf(ei)<0){used.push(ei);matchedCnt++}})});
+      if(used.indexOf(ei)<0){used.push(ei);matchedCnt++}})})});
   var inPlan={};rows.forEach(function(r){inPlan[r.it.name]=1});
   var notin=[];all.forEach(function(e){var hit=rows.some(function(r){return sgSameChem(r.it.name,e.name)});if(!hit&&notin.indexOf(e.name)<0)notin.push(e.name)});
   sgSave();sgRender();
