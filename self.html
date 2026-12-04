@@ -1879,13 +1879,19 @@ function sgRender(){
   $('#sgEmpty').style.display=rows.length?'none':'block'}
 function sgFit(){var tb=$('#sgTb'),w=$('#sgWrap');if(!tb||!w)return;tb.style.zoom='';var cw=w.clientWidth,tw=tb.offsetWidth;if(cw>0&&tw>cw){tb.style.zoom=Math.max(0.55,(cw-18)/tw).toFixed(3)}}
 window.addEventListener('resize',function(){if($('#sgModal').classList.contains('show'))sgFit()});
-function sgOpen(){if(!state.segs.length){alert('請先匯入計畫書');return}$('#sgModal').classList.add('show');sgRender();sgFit()}
+function sgOpen(){if(!state.segs.length){alert('請先匯入計畫書');return}$('#sgModal').classList.add('show');if(SG&&SG.dates)sgSortCols();sgRender();sgFit()}
+function sgDKey(d){var n=parseInt(String(d||'').replace(/\D/g,''));return isNaN(n)?Infinity:n}
+function sgSortCols(){var n=SG.dates.length,ix=[];for(var i=0;i<n;i++)ix.push(i);
+  ix.sort(function(a,b){var x=sgDKey(SG.dates[a]),y=sgDKey(SG.dates[b]);return x===y?a-b:(x<y?-1:1)});
+  if(ix.every(function(v,i){return v===i}))return;
+  SG.dates=ix.map(function(i){return SG.dates[i]});
+  Object.keys(SG.vals).forEach(function(k){var o=SG.vals[k];o.v=ix.map(function(i){return o.v[i]==null?'':o.v[i]});o.nd=ix.map(function(i){return!!o.nd[i]});if(o.un)o.un=ix.map(function(i){return!!o.un[i]})})}
 $('#openSg').onclick=sgOpen;
 $('#sgClose').onclick=function(){$('#sgModal').classList.remove('show')};
 $('#sgModal').addEventListener('change',function(e){var t=e.target;
   if(t.dataset.smk){var dm=SG.vals[t.dataset.smk];if(dm){dm.mode=t.value;sgSave();setTimeout(sgRender,0)}return}
   if(t.dataset.sal!=null){if(!SG.alias)SG.alias={};var av=t.value.trim();if(av)SG.alias[t.dataset.sal]=av;else delete SG.alias[t.dataset.sal];sgSave();setTimeout(sgRender,0);return}
-  if(t.dataset.sd!=null){SG.dates[+t.dataset.sd]=t.value.trim();sgSave();return}
+  if(t.dataset.sd!=null){SG.dates[+t.dataset.sd]=t.value.trim();sgSortCols();sgSave();setTimeout(sgRender,0);return}
   if(t.dataset.sk){var d=SG.vals[t.dataset.sk],j=+t.dataset.sc,raw=t.value.trim();var hasLt=/[<＜]/.test(raw);if(hasLt)d.nd[j]=true;d.v[j]=raw.replace(/[<＜]/g,'');if(hasLt){var nn=parseFloat(d.v[j]);if(!isNaN(nn))d.v[j]=sgFmt(nn/2)}if(d.un)d.un[j]=false;sgSave();setTimeout(sgRender,0)}});
 $('#sgModal').addEventListener('click',function(e){var t=e.target;
   if(t.dataset.slt){var q=t.dataset.slt.split('|'),j=+q.pop(),k=q.join('|');var d=SG.vals[k];d.nd[j]=!d.nd[j];var tn=parseFloat(d.v[j]);if(!isNaN(tn))d.v[j]=sgFmt(d.nd[j]?tn/2:tn*2);sgSave();sgRender()}
@@ -1965,7 +1971,7 @@ $('#sgFile').onchange=async function(){
   if(!all.length){$('#sgRep').innerHTML='<span style="color:#B42318">'+esc(msgs.join('；')||'沒有讀到資料')+'</span>';return}
   var oldD=SG.dates,oldV=SG.vals,dates=[];
   oldD.forEach(function(d){if(d&&dates.indexOf(d)<0)dates.push(d)});
-  all.forEach(function(e){if(dates.indexOf(e.date)<0)dates.push(e.date)});dates.sort();
+  all.forEach(function(e){if(dates.indexOf(e.date)<0)dates.push(e.date)});dates.sort(function(a,b){var x=sgDKey(a),y=sgDKey(b);return x===y?(a<b?-1:a>b?1:0):(x<y?-1:1)});
   if(dates.length>30){msgs.push('超過 30 次，只取最近 30 次');dates=dates.slice(-30)}
   var nv={};Object.keys(oldV).forEach(function(k){var o=oldV[k],a={v:dates.map(function(){return''}),nd:dates.map(function(){return false}),un:dates.map(function(){return false})};
     oldD.forEach(function(d,j){var n=dates.indexOf(d);if(d&&n>=0){a.v[n]=o.v[j]||'';a.nd[n]=!!o.nd[j];a.un[n]=!!(o.un&&o.un[j])}});nv[k]=a});
