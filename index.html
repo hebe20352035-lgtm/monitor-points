@@ -1930,7 +1930,10 @@ function sgFlOK(n,place){var a=sgFl(n),b=sgFl(place);return!a||!b||a===b}
 function sgBld(x){return String(x||'').replace(/^\s*[A-Za-z0-9\-]*棟\s*(\d+\s*[Ff樓])?\s*/,'').replace(/^\s*\d+\s*[Ff樓]\s*/,'')}
 function sgPlN(x){return sgBld(x).replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線|[一二三四五六七八九十]+線/g,'').replace(/\s/g,'').trim()}
 function sgAliasOK(code,place){var p=sgPlN(place);if(!p)return false;return String((SG.alias||{})[String(code).toUpperCase()]||'').split(/[、,，;；\n]+/).some(function(a){return sgPlN(a)&&sgPlN(a)===p})}
-function sgPlaceOK(gname,place){var p=sgBld(place).replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線|[一二三四五六七八九十]+線/g,'').trim(),g=String(gname||'').trim();return!!(p&&g&&String(gname||'').split(/[、,，]/).some(function(n){return sgFlOK(n,place)})&&(g.indexOf(p)>=0||p.indexOf(g)>=0))}
+function sgLoose(gname,place){var cl=function(x){return String(x||'').replace(/[（(][A-Za-z0-9]+[）)]/g,'').replace(/[（()）]/g,'').replace(/[-－–—\s]/g,'')},
+  p=cl(sgBld(place).replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線|[一二三四五六七八九十]+線/g,'')),n=cl(gname);
+  return!!(p&&n&&sgFlOK(gname,place)&&(p===n||(p.indexOf(n)===0||n.indexOf(p)===0)&&Math.abs(p.length-n.length)<=1))}
+function sgPlaceOK(gname,place){if(sgLoose(gname,place))return true;var p=sgBld(place).replace(/[（(].*?[）)]/g,'').replace(/\d+[-－]\d+線|\d+線|[一二三四五六七八九十]+線/g,'').trim(),g=String(gname||'').trim();return!!(p&&g&&String(gname||'').split(/[、,，]/).some(function(n){return sgFlOK(n,place)})&&(g.indexOf(p)>=0||p.indexOf(g)>=0))}
 $('#sgImp').onclick=function(){$('#sgFile').click()};
 $('#sgFile').onchange=async function(){
   var files=Array.prototype.slice.call(this.files||[]);this.value='';if(!files.length)return;
@@ -1969,7 +1972,7 @@ $('#sgFile').onchange=async function(){
   var inPlan={};rows.forEach(function(r){inPlan[r.it.name]=1});
   var notin=[];all.forEach(function(e){var hit=rows.some(function(r){return sgSameChem(r.it.name,e.name)});if(!hit&&notin.indexOf(e.name)<0)notin.push(e.name)});
   sgSave();sgRender();
-  var warn=[];if(state.name&&cos.length&&cos.every(function(c){var a=c.replace(/股份|有限|公司/g,''),b=String(state.name).replace(/股份|有限|公司/g,'');return a.indexOf(b)<0&&b.indexOf(a)<0}))warn.push('報告公司名稱「'+cos.join('、')+'」與目前客戶不同，請確認');
+  var warn=[];if(state.name&&cos.length&&cos.every(function(c){var a=c.replace(/股份|有限|公司|\s/g,''),b=String(state.name).replace(/股份|有限|公司|\s/g,'');return a.indexOf(b)<0&&b.indexOf(a)<0}))warn.push('報告公司名稱「'+cos.join('、')+'」與目前客戶不同，請確認');
   $('#sgRep').innerHTML='本次讀入 '+files.length+' 份報告、'+matchedCnt+' 筆數據；目前累計 '+dates.length+' 次監測（'+dates.join('、')+'）。可以再按一次匯入加入其他報告，會累加不會蓋掉。'+
     (notin.length?'<br>報告有、但系統這間沒有（沒有標準或不在採樣策略表）：'+esc(notin.join('、')):'')+
     (warn.length?'<br><span style="color:#B42318">'+esc(warn.join('；'))+'</span>':'')+
