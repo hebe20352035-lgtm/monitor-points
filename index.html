@@ -1376,7 +1376,7 @@ async function parseDocx(file){
       var place=(rw[c9n]||'').replace(/\n/g,'');
       var s2;
       if(code2==='全廠'){s2=segOf('全廠',place||'全廠區','','')}
-      else{s2=segs[code2];if(!s2){s2=segOf(code2,place,'',(String(rw[c9p]||'').match(/\d+/)||[''])[0]);res.notes.push(code2+' 只出現在採樣策略表，不在彙整表中')}
+      else{s2=segs[code2];if(!s2){s2=segOf(code2,place,'',(String(rw[c9p]||'').match(/\d+/)||[''])[0]);var cp=code2.match(/[A-Z]{1,3}\d{1,3}/g)||[];if(!(cp.length>=2&&cp.join('')===code2&&cp.every(function(c){return segs[c]})))res.notes.push(code2+' 只出現在採樣策略表，不在彙整表中')}
         else{var pp=(String(rw[c9p]||'').match(/\d+/)||[''])[0];if(pp)s2.people=pp;
           if(place)s2.name=place}
       if(code2!=='全廠'&&place){s2._pls=s2._pls||[];if(s2._pls.indexOf(place)<0)s2._pls.push(place);s2.name=s2._pls.join('、')}}
