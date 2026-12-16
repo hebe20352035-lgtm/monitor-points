@@ -351,7 +351,7 @@ function compute(cs, S, CH) {
   rows.forEach(function (r) {
     if (!r.isNew) return;
     r.ratio = null; r.conc = ''; r.nd = false; r.tier = { key: 'new', label: '新增化學品（初始採樣）' };
-    r.mode = 'newchem'; setN(r, 6, 6); r.notes.push('新增化學品，免填濃度，初始採樣每 6 個月測滿 6 個樣本');
+    r.mode = 'newchem'; r.freq = 6; r.n = 6; r.notes.push('新增化學品，免填濃度，初始採樣每 6 個月測滿 6 個樣本');
   });
   var rest = rows.filter(function (r) { return !r.isNew; });
   if (!big) rest.forEach(function (r) { if (r.tier.key === 'tenth' || r.tier.key === 'low') r.tier = { key: r.tier.key, label: '< 1/2 PEL' }; });
@@ -403,6 +403,8 @@ function compute(cs, S, CH) {
       }
     });
   }
+  /* 初始採樣（新增化學品、尚無數據）：每項目至少 6 個樣本，公告未訂人數但書 */
+  rows.forEach(function (r) { if (r.mode === 'nodata' && !r.isNew) { r.freq = 6; r.n = 6; r.notes = r.notes.filter(function (t) { return !/未達3人|3～9人|缺濃度，暫以6個計/.test(t || ''); }); r.notes.push('尚無數據，須先完成初始採樣（至少 6 個樣本）'); } });
   rows.forEach(function (r) { if (r.remark) r.notes.push(r.remark); r.notes = r.notes.filter(Boolean); });
 
   var sum = { cur: 0, n: 0, year: 0, keepN: 0, keepYear: 0 };
