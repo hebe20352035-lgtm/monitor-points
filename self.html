@@ -1872,13 +1872,17 @@ if(!SG.alias)SG.alias={};
 function sgSave(){try{localStorage.setItem(SGK,JSON.stringify(SG))}catch(e){}}
 function sgRows(){
   var out=[],cnt={};
-  state.segs.forEach(function(g){(g.items||[]).forEach(function(it){
-    if(!it.name||it.isNew||rowKind(it,g)==='k-gray')return;
-    var inf=itemInfo(it);if(inf.ch&&isNaN(inf.pel))return;
-    var k0=String(g.code).toUpperCase()+'|'+it.name;cnt[k0]=(cnt[k0]||0)+1;var k=k0+'|'+cnt[k0];
-    var v=SG.vals[k];if(!v){v=SG.vals[k]={v:[],nd:[]}}
-    while(v.v.length<SG.dates.length){v.v.push('');v.nd.push(false)}
-    out.push({k:k,g:g,it:it,inf:inf,d:v})})});
+  state.segs.forEach(function(g){var grp={},order=[];
+    (g.items||[]).forEach(function(it){
+      if(!it.name||it.isNew||rowKind(it,g)==='k-gray')return;
+      var inf=itemInfo(it);if(inf.ch&&isNaN(inf.pel))return;
+      var k0=String(g.code).toUpperCase()+'|'+it.name;if(!grp[k0]){grp[k0]=[];order.push(k0)}grp[k0].push({it:it,inf:inf})});
+    /* 同一 SEG 同一化學品（個人、區域採樣兩列）只列一列，濃度取較高值；套用時兩列都填入 */
+    order.forEach(function(k0){var L=grp[k0],pi=L.filter(function(x){return/個人/.test(String(x.it.method||''))})[0]||L[0];
+      cnt[k0]=(cnt[k0]||0)+1;var k=k0+'|'+cnt[k0];
+      var v=SG.vals[k];if(!v){v=SG.vals[k]={v:[],nd:[]}}
+      while(v.v.length<SG.dates.length){v.v.push('');v.nd.push(false)}
+      out.push({k:k,g:g,it:pi.it,inf:pi.inf,d:v,dups:L.filter(function(x){return x!==pi}).map(function(x){return x.it})})})});
   return out}
 function sgParse(t,nd){var best=null;String(t||'').split(/[\/、,，;；\s]+/).forEach(function(s){if(!s)return;var n=parseFloat(s.replace(/[<＜]/g,''));if(isNaN(n))return;if(!best||n>best.n)best={n:n,nd:!!nd}});return best}
 function sgPct(a,p){var s=a.slice().sort(function(x,y){return x-y}),k=(s.length-1)*p,f=Math.floor(k),c=Math.min(f+1,s.length-1);return s[f]+(s[c]-s[f])*(k-f)}
@@ -2032,7 +2036,7 @@ $('#sgFile').onchange=async function(){
     (msgs.length?'<br><span style="color:#B5651D">'+msgs.map(esc).join('<br>')+'</span>':'')+'<br>'+(function(){var c=0;rows.forEach(function(r){if(r.d.un)r.d.un.forEach(function(u){if(u)c++})});return c?'<span style="color:#B42318">紅底的 '+c+' 格不確定（化學品名稱不是完全一致、同格有不同數值，或場所對到多個 SEG 且未指定），請人工確認；按格子旁的 ✓ 或修改該格，紅底就會消失。</span> <button class="btn sm" data-sokall="1">全部確認無誤</button><br>':''})()+'請核對後按「套用到系統」。'};
 $('#sgApply').onclick=function(){
   var n=0,low=[];sgRows().forEach(function(r){var c=sgCalc(r);if(c.x==null)return;
-    r.it.conc=sgFmt(c.x);r.it.src=c.mode==='max'?'single':'x95';if(r.it.sflag)delete r.it.sflag;if(r.it.flag==='name')delete r.it.flag;n++;if(c.mode==='max')low.push(r.g.code+' '+r.it.name+'（'+c.n+'次，取最高值）')});
+    [r.it].concat(r.dups||[]).forEach(function(t){t.conc=sgFmt(c.x);t.src=c.mode==='max'?'single':'x95';if(t.sflag)delete t.sflag;if(t.flag==='name')delete t.flag});n++;if(c.mode==='max')low.push(r.g.code+' '+r.it.name+'（'+c.n+'次，取最高值）')});
   if(!n){alert('尚未填任何數值');return}
   renderSegs();save();update(true);$('#sgModal').classList.remove('show');
   toast('已套用 '+n+' 項濃度（第95百分位：統計表 X95；最高值：單次結果）'+(low.length?'\n取最高值、來源改單次結果：'+low.join('、'):''))};
