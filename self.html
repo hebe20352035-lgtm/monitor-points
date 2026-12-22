@@ -232,6 +232,9 @@ tr.segsep td{background:#F3F6F4;font-weight:600;font-size:13px;color:var(--ink2)
   <div class="hint" style="margin-bottom:8px;color:#B42318">只有客戶自己寫計畫書、我們手上沒有計畫書時才用。有 Word 計畫書請用「匯入計畫書」。</div>
   <div class="hint"><b>① 匯入SEG人數</b>（客戶給的 SEG 作業人數表；場所名稱以 Excel 為主）</div>
   <div class="row" style="margin:4px 0 8px"><button class="btn sm" id="declPpl">匯入SEG人數</button><input type="file" id="declPplFile" accept=".xlsx,.csv" hidden><span class="hint" id="declPplInfo"></span></div>
+  <div class="hint">或手動輸入（每行一筆：SEG代號、作業區域、人數，用 Tab、逗號或空白分隔；例：SEG01 A1生產區 12）</div>
+  <textarea id="declPplText" style="min-height:70px" placeholder="SEG01	A1生產區	12&#10;SEG02	B倉庫	5"></textarea>
+  <div class="row" style="margin:4px 0 8px"><button class="btn sm" id="declPplGo">套用手動人數</button><span class="hint" id="declPplInfo2"></span></div>
   <div class="hint"><b>② 貼申報系統表</b>（滑鼠選取「物理性/化性直讀」和「化學性因子」兩張表，Ctrl+C，貼在下面）</div>
   <textarea id="declText" placeholder="SEG代號	作業區域	作業描述	化學物質	危害因子	個人/區域監測	採樣點數"></textarea>
   <div class="row" style="margin-top:8px"><button class="btn pri" id="declGo">③ 匯入</button><button class="btn del" id="declClose">取消</button></div>
@@ -1099,6 +1102,21 @@ function declParse(text){
 $('#openDecl').onclick=function(){$('#declModal').classList.add('show')};
 $('#declClose').onclick=function(){$('#declModal').classList.remove('show')};
 $('#declPpl').onclick=function(){$('#declPplFile').click()};
+$('#declPplGo').onclick=function(){
+  var out=[];$('#declPplText').value.split(/\r?\n/).forEach(function(l){l=l.trim();if(!l)return;
+    var p=l.split(/[\t,，]+|\s{1,}/).map(function(x){return x.trim()}).filter(Boolean);
+    if(p.length<2)return;var c0=p[0];if(!/^SEG[-_－\s]*\d+$/i.test(c0)&&!/^\d{1,3}$/.test(c0))return;
+    var last=p[p.length-1];if(!/^\d+$/.test(last))return;
+    out.push({code:declCode(c0),area:p.slice(1,-1).join(''),n:parseInt(last)})});
+  if(!out.length){$('#declPplInfo2').textContent='讀不到，請確認每行有 SEG代號、人數（例：SEG01 A1生產區 12）';return}
+  var old=(DECL_PPL||[]).filter(function(o){return!out.some(function(r){return declNum(r.code)===declNum(o.code)&&placeCore(r.area)===placeCore(o.area)})});
+  DECL_PPL=old.concat(out);var n=0;
+  out.forEach(function(r){state.segs.forEach(function(g){if(declNum(g.code)!==declNum(r.code))return;
+    var same=!r.area||!g.name||placeCore(g.name)===placeCore(r.area)||placeCore(g.name).indexOf(placeCore(r.area))>=0||placeCore(r.area).indexOf(placeCore(g.name))>=0;
+    var cnt=state.segs.filter(function(x){return declNum(x.code)===declNum(r.code)}).length;
+    if(same||cnt===1){g.people=String(r.n);if(r.area&&!g.name)g.name=r.area;delete g.decl;n++}})});
+  $('#declPplInfo2').textContent='已套用 '+out.length+' 列'+(n?'，更新現有卡片 '+n+' 張':'，目前沒有對應卡片，匯入申報系統表時會自動補上');
+  if(n){renderSegs();save();update(true)}};
 $('#declPplFile').onchange=async function(){
   var f=this.files[0];this.value='';if(!f)return;
   try{var rows=[];
