@@ -515,7 +515,8 @@ function newSeg(n){return{code:'SEG'+String(n).padStart(2,'0'),name:'',group:'',
 (function(){var h='';CH.forEach(function(c){h+='<option value="'+esc(c.z)+'">'+esc(c.c)+'</option>'});$('#chemlist').innerHTML=h})();
 
 /* ---------- SEG 卡片 ---------- */
-function noPeople(g){return g.code!=='全廠'&&!(parseFloat(g.people)>0)}
+function physOnly(g){var its=(g.items||[]).filter(function(i){return i.name});return its.length>0&&its.every(function(i){return DIRECT.test(i.name)||PHYS.test(i.name)})}
+function noPeople(g){return g.code!=='全廠'&&!(parseFloat(g.people)>0)&&!physOnly(g)}
 function flagNote(g,k){
   if(k==='people'&&!(g.flag&&g.flag.people)&&noPeople(g))return'<span class="fn pnone">人數未填或讀不到，請填入</span>';
   var f=g.flag&&g.flag[k];if(!f)return'';
@@ -1086,7 +1087,7 @@ function declParse(text){
     var p=ln.split('\t').map(function(x){return x.trim()});
     if(!mode||p.length<5)return;
     var code=declCode(p[0]),area=p[1],name,mt,pts;
-    if(mode==='chem'){var raw=p[3]||'';var cm=raw.match(/^\(?\s*(\d{2,7}-\d{2}-\d)\s*\)?\s*(.*)$/);var cas=cm?cm[1]:'',nm0=cm?cm[2].trim():raw;
+    if(mode==='chem'){var raw=(p[3]||'').replace(/^\(\s*P\d+[_\w]*\s*\)\s*/i,'');var cm=raw.match(/^\(?\s*(\d{2,7}-\d{2}-\d)\s*\)?\s*(.*)$/);var cas=cm?cm[1]:'',nm0=cm?cm[2].trim():raw;
       var ch=cas?findChem(IDX,cas):null;if(!ch&&nm0)ch=findChem(IDX,nm0);name=ch?ch.z:(nm0||cas);mt=p[5]||'';pts=p[6]||''}
     else{name=(p[3]||'').trim();mt=p[4]||'';pts=p[5]||''}
     if(!name)return;
@@ -1143,7 +1144,7 @@ function declImport(replace){
   cur=cur.map(function(g,i){return{g:g,i:i}}).sort(function(x,y){var a=declNum(x.g.code),b=declNum(y.g.code);return(typeof a==='number'&&typeof b==='number'&&a!==b)?a-b:x.i-y.i}).map(function(o){return o.g});
   state.segs=cur;
   var np=declFillPpl();
-  var miss=state.segs.filter(function(g){return String(g.people||'').trim()===''}).map(function(g){return g.code+(g.name?'（'+g.name+'）':'')});
+  var miss=state.segs.filter(function(g){return String(g.people||'').trim()===''&&!physOnly(g)}).map(function(g){return g.code+(g.name?'（'+g.name+'）':'')});
   var multi={};r.segs.forEach(function(s){multi[s.code]=(multi[s.code]||0)+1});var ms=Object.keys(multi).filter(function(k){return multi[k]>1});
   var bad=[];state.segs.forEach(function(g){(g.items||[]).forEach(function(i){if(i.name&&!findChem(IDX,i.name)&&!/噪音|二氧化碳|照度/.test(i.name))bad.push(g.code+' '+i.name)})});
   renderSegs();save();update(true);
