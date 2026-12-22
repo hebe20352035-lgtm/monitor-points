@@ -1099,7 +1099,7 @@ $('#declPplGo').onclick=function(){
     var cnt=state.segs.filter(function(x){return declNum(x.code)===declNum(r.code)}).length;
     if(same||cnt===1){g.people=String(r.n);if(r.area&&!g.name)g.name=r.area;delete g.decl;n++}})});
   $('#declPplInfo2').textContent='已套用 '+out.length+' 列'+(n?'，更新現有卡片 '+n+' 張':'，目前沒有對應卡片，匯入申報系統表時會自動補上');
-  if(n){renderSegs();save();update(true)}};
+  if(n){renderSegs();save();update(true);farmSchedule()}};
 $('#declPplFile').onchange=async function(){
   var f=this.files[0];this.value='';if(!f)return;
   try{var rows=[];
@@ -1134,7 +1134,7 @@ function declImport(replace){
     (ms.length?'<br>'+esc(ms.join('、'))+' 有多個作業區域，已分成各自一張卡。':'')+
     (miss.length&&!DECL_PPL?'<br><span style="color:#B5651D">人數尚未填：請匯入SEG人數（選完會自動補上現有卡片）。</span>':(miss.length?'<br><span style="color:#B42318">Excel 對不到人數：'+esc(miss.join('、'))+'，請手填。</span>':''))+
     (bad.length?'<br><span style="color:#B42318">系統查無這些化學品，請確認品名：'+esc(bad.join('、'))+'</span>':'')+
-    '<br>濃度要再匯入統計表或用統計表產生器。'}
+    '<br>濃度要再匯入統計表或用統計表產生器。';farmSchedule()}
 $('#declGo').onclick=function(){declImport(false)};
 
 /* ---------- 匯入計畫書 (.docx) ---------- */
