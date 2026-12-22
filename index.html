@@ -1069,7 +1069,7 @@ function declParse(text){
     var p=ln.split('\t').map(function(x){return x.trim()});
     if(!mode||p.length<5)return;
     var code=declCode(p[0]),area=p[1],name,mt,pts;
-    if(mode==='chem'){var raw=(p[3]||'').replace(/^\(\s*P\d+[_\w]*\s*\)\s*/i,'');var cm=raw.match(/^\(?\s*(\d{2,7}-\d{2}-\d)\s*\)?\s*(.*)$/);var cas=cm?cm[1]:'',nm0=cm?cm[2].trim():raw;
+    if(mode==='chem'){var raw=(p[3]||'').replace(/^[(（]\s*P\d+[_\w]*\s*[)）]\s*/i,'');var cm=raw.match(/^\(?\s*(\d{2,7}-\d{2}-\d)\s*\)?\s*(.*)$/);var cas=cm?cm[1]:'',nm0=cm?cm[2].trim():raw;
       var ch=cas?findChem(IDX,cas):null;if(!ch&&nm0)ch=findChem(IDX,nm0);name=ch?ch.z:(nm0||cas);mt=p[5]||'';pts=p[6]||''}
     else{name=(p[3]||'').trim();mt=p[4]||'';pts=p[5]||''}
     if(!name)return;
