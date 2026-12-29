@@ -103,6 +103,25 @@ tr.k-gray .fn,tr.k-red .fn,tr.k-green .fn{color:#fff}
 tr.k-gray input,tr.k-gray select,tr.k-green input,tr.k-green select,tr.k-red input,tr.k-red select{color:#1E2A22}
 tr.segsep td{background:#F3F6F4;font-weight:600;font-size:13px;color:var(--ink2)}
 </style>
+<style id="prCss">
+.prov{position:fixed;inset:0;background:#fff;z-index:9999;overflow:auto;display:none}
+.prov.show{display:block}
+.prbar{position:sticky;top:0;background:#f5f3ee;border-bottom:1px solid #ddd;padding:8px 14px;display:flex;gap:8px;align-items:center;z-index:2}
+.prbar .hint{margin-left:auto}
+.prpage{max-width:900px;margin:0 auto;padding:18px 22px;color:#111;font-size:13px}
+.prpage h1{font-size:20px;margin:0 0 4px}
+.prsum{display:flex;gap:18px;flex-wrap:wrap;border:1px solid #999;padding:8px 12px;margin:8px 0 12px}
+.prsum b{font-size:18px}.prsum span{display:block;font-size:11px;color:#555}
+.prseg{margin:0 0 12px}.prseg tr{break-inside:avoid;page-break-inside:avoid}.prseg .hd{break-after:avoid}.prseg thead{display:table-header-group}
+.prseg .hd{background:#e8efe9;border:1px solid #999;padding:5px 8px;display:flex;justify-content:space-between;gap:8px;font-weight:700}
+.prseg table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}.prseg th:nth-child(1){width:17%}.prseg th:nth-child(2){width:9%}.prseg th:nth-child(3){width:17%}.prseg th:nth-child(4){width:11%}.prseg th:nth-child(5){width:9%}.prseg th:nth-child(6),.prseg th:nth-child(7),.prseg th:nth-child(8){width:5%}.prseg td{word-break:break-all}
+.prseg th,.prseg td{border:1px solid #999;padding:3px 5px;text-align:left;vertical-align:top}
+.prseg th{background:#f3f3f3}.prseg td.n{text-align:center;white-space:nowrap}
+.prseg tr.sk td{color:#888;text-decoration:line-through}
+.prseg .up{color:#B42318;font-weight:700}.prseg .dn{color:#1a7f37;font-weight:700}
+.prfoot{font-size:11px;color:#555;margin-top:10px}
+@media print{body>*:not(#prModal){display:none!important}#prModal{position:static!important;display:block!important;overflow:visible!important}.prbar{display:none!important}.prpage{max-width:none;padding:0}@page{size:A4;margin:12mm}}
+</style>
 </head>
 <body>
 <header>
@@ -145,7 +164,7 @@ tr.segsep td{background:#F3F6F4;font-weight:600;font-size:13px;color:var(--ink2)
   <div id="resultBox">
     <div id="guard"></div>
     <div class="card">
-      <div class="row" style="justify-content:space-between"><h2 style="margin:0">報價測點數</h2><span style="display:flex;gap:6px"><button class="btn sm" id="dlQuote">報價單（Word）</button><button class="btn sm" id="dlAdj">調整說明（Word）</button><button class="btn sm" id="copyTbl">複製</button></span></div>
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">報價測點數</h2><span style="display:flex;gap:6px"><button class="btn sm" id="prOpen">列印預覽</button><button class="btn sm" id="dlQuote">報價單（Word）</button><button class="btn sm" id="dlAdj">調整說明（Word）</button><button class="btn sm" id="copyTbl">複製</button></span></div>
       <div class="total"><div><b id="sNew">0</b><span>每輪測點</span></div><div><b id="sYear">0</b><span>全年測點</span></div><div><b id="s3Year">0</b><span>三年測點</span></div></div>
       <div id="sNewLb" class="hint"></div>
       <div class="scroll" style="margin-top:8px"><table class="res fin" id="finTbl"></table></div>
@@ -222,6 +241,7 @@ tr.segsep td{background:#F3F6F4;font-weight:600;font-size:13px;color:var(--ink2)
   <div class="row" style="margin-top:8px"><button class="btn pri" id="declGo">③ 匯入</button><button class="btn del" id="declClose">取消</button></div>
   <div id="declRep" class="hint" style="margin-top:8px"></div>
 </div></div>
+<div class="prov" id="prModal"><div class="prbar"><button class="btn pri" id="prPrint">列印</button><button class="btn" id="prClose">關閉</button><label class="hint" style="margin:0 0 0 8px"><input type="checkbox" id="prHideSkip"> 不列出已合併/略過的列</label><span class="hint">預覽確認後按「列印」（可選另存 PDF）</span></div><div class="prpage" id="prBody"></div></div>
 <datalist id="chemlist"></datalist>
 
 <script>
@@ -996,6 +1016,31 @@ function buildQuoteDocx(R,G,st,q){
   return zipStore([{name:'[Content_Types].xml',data:ct},{name:'_rels/.rels',data:rels},{name:'word/document.xml',data:doc},{name:'word/styles.xml',data:sty},{name:'word/footer1.xml',data:ftr},{name:'word/_rels/document.xml.rels',data:drels}]);
 }
 function dlQuote(R,G,st,q,fid){var blob=buildQuoteDocx(R,G,st,q),nm=((fullName(st)||'客戶').replace(/[\\/:*?"<>|]/g,'')||'客戶')+'_報價數量表.docx';saveBlob(blob,nm);attachFile(fid,'quote',blob,nm,st,q)}
+
+function prBuild(){
+  var R=window._R;if(!R||(!R.rows.length&&!R.keep.length))return'<p>請先匯入計畫書或輸入 SEG。</p>';
+  var S=R.sum,hide=$('#prHideSkip').checked,d=S.final-S.cur,sg=function(x){return(x>0?'+':'')+x};
+  var dt=new Date(),ds=dt.getFullYear()+'/'+(dt.getMonth()+1)+'/'+dt.getDate();
+  var h='<h1>監測點數規劃：SEG 卡片與計算細節</h1><div>公司：'+esc(state.name||'（未填）')+'　全廠勞工人數：'+esc(String(state.total||S.total||'—'))+' 人（'+(S.big?'100 人以上':'未達 100 人')+'）　列印日期：'+ds+'</div>'+
+  '<div class="prsum"><div><b>'+S.cur+'</b><span>原測點（每輪）</span></div><div><b>'+S.final+'</b><span>新制測點（每輪）</span></div><div><b class="'+(d>0?'up':(d<0?'dn':''))+'">'+sg(d)+'</b><span>增減</span></div><div><b>'+Math.round(S.finalYear*10)/10+'</b><span>新制全年測點</span></div></div>';
+  var all=R.rows.map(function(r){return{r:r,k:0}}).concat(R.keep.map(function(r){return{r:r,k:1}}));
+  var order=[],map={};all.forEach(function(o){var key=o.r.seg+'|'+o.r.segName;if(!map[key]){map[key]={seg:o.r.seg,name:o.r.segName,people:o.r.people,it:[]};order.push(key)}map[key].it.push(o)});
+  order.sort(function(a,b){return segCmp(map[a].seg,map[b].seg)});
+  order.forEach(function(key){var g=map[key],c=0,n=0;
+    var its=g.it.filter(function(o){return!(hide&&o.r.skip)});
+    g.it.forEach(function(o){c+=o.r.cur;if(!o.r.skip)n+=o.r.n});
+    var dd=n-c;
+    h+='<div class="prseg"><div class="hd"><span>'+esc(g.seg)+'　'+esc(g.name||'')+'　人數 '+(g.people||'—')+'</span><span>原 '+c+' → 新 '+n+'（<span class="'+(dd>0?'up':(dd<0?'dn':''))+'">'+sg(dd)+'</span>）</span></div>'+
+    '<table><thead><tr><th>項目</th><th>採樣方式</th><th>濃度（佔PEL）</th><th>級距</th><th>頻率</th><th>原</th><th>新</th><th>增減</th><th>備註</th></tr></thead><tbody>';
+    its.sort(function(a,b){return a.r.item<b.r.item?-1:a.r.item>b.r.item?1:0}).forEach(function(o){var r=o.r,x=r.skip?0:r.n-r.cur;
+      var conc=o.k?'—':(r.isNew?'新增化學品（免填濃度）':esc((r.nd?'<':'')+(r.conc===undefined?'':String(r.conc).replace(/^[<＜]/,''))+' '+(r.unit||''))+'<br>'+fmtPct(r.ratio)+'・'+(r.src==='x95'?'X95':'單次'));
+      h+='<tr'+(r.skip?' class="sk"':'')+'><td>'+esc(r.item)+'</td><td>'+esc(r.method||'')+'</td><td>'+conc+'</td><td>'+(o.k?'維持現況':esc(r.tier.label))+'</td><td class="n">'+(o.k?'—':'每 '+r.freq+' 個月')+'</td><td class="n">'+r.cur+'</td><td class="n"><b>'+(r.skip?0:r.n)+'</b></td><td class="n"><span class="'+(x>0?'up':(x<0?'dn':''))+'">'+sg(x)+'</span></td><td>'+esc(o.k?r.why:r.notes.join('；'))+'</td></tr>'});
+    h+='</tbody></table></div>'});
+  h+='<div class="prfoot">依勞動部公告 116/1/1 新制計算；濃度為統計表 X95 或單次結果，ND 值已除以 2。實際以報價單與調整說明為準。</div>';
+  return h}
+function prOpen(){$('#prBody').innerHTML=prBuild();$('#prModal').classList.add('show')}
+$('#prOpen').onclick=prOpen;$('#prClose').onclick=function(){$('#prModal').classList.remove('show')};
+$('#prHideSkip').onchange=function(){$('#prBody').innerHTML=prBuild()};$('#prPrint').onclick=function(){window.print()};
 $('#dlQuote').onclick=function(){var R=window._R,G=window._G;if(!R||(!R.rows.length&&!R.keep.length)){alert('請先匯入計畫書或輸入 SEG');return}farmFlush();dlQuote(R,G,state,parseInt($('#qfreq').value)||1,state.fid)};
 $('#dlAdj').onclick=function(){
   var R=window._R,G=window._G;if(!R||(!R.rows.length&&!R.keep.length)){alert('請先匯入計畫書或輸入 SEG');return}
